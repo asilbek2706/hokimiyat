@@ -2,7 +2,7 @@ import { ReviewDocumentViewer } from "../../shared/components/files/review-docum
 import { Camera as LiveCameraIcon } from "lucide-react";
 import { UploadDocumentDialog as CameraDocumentDialog } from "../documents/upload-document-dialog";
 import { OfficeDialog } from "../../shared/components/overlays/office-dialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,10 +17,10 @@ import {
 
 } from "lucide-react";
 import { useSessionStore } from "../auth/session.store";
-import { useTaskStore, canViewTask, currentSignatures } from "./task.store";
-import { getCurrentDelay } from "./task.metrics";
-import { directions } from "../../mocks/data";
-import { executors, formatDate, requirementLabels } from "./task.constants";
+import { useTaskDetailController } from "@/controllers/tasks/use-task-detail-controller";
+
+
+import { formatDate, requirementLabels } from "./task.constants";
 import { hasPermission, PERMISSIONS } from "../../shared/constants/permissions";
 import { StatusBadge } from "../../shared/components/data-display/status-badge";
 import type { TaskDocument } from "../../shared/types/domain";
@@ -39,7 +39,17 @@ const actionLabels: Record<Action, string> = {
 export function TaskDetailPage() {
   const { taskId } = useParams();
   const user = useSessionStore((state) => state.user);
-  const store = useTaskStore();
+  const { task, detail, actions, approvals, documents, busy } = useTaskDetailController(taskId);
+
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 30_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState("");
@@ -53,9 +63,15 @@ export function TaskDetailPage() {
   const [preview, setPreview] = useState<TaskDocument | null>(null);
   const [previewOpened, setPreviewOpened] = useState(false);
 
-  const task = store.tasks.find((item) => item.id === taskId);
+  if (detail.isPending) {
+    return (
+      <section className="rounded-[20px] border bg-card p-10 text-center text-muted-foreground">
+        Topshiriq yuklanmoqda...
+      </section>
+    );
+  }
 
-  if (!user || !task || !canViewTask(task, user)) {
+  if (!user || !task || detail.isError) {
     return (
       <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-10 text-center">
         <h1 className="text-xl font-semibold">
@@ -69,8 +85,21 @@ export function TaskDetailPage() {
     );
   }
 
-  const delay = getCurrentDelay(task);
-  const signatures = currentSignatures(task);
+  const delay = !["COMPLETED", "CANCELLED"].includes(task.status) && now > Date.parse(task.stageDueAt)
+    ? {
+        responsibleName:
+          task.status === "DEPUTY_REVIEW"
+            ? task.directionName
+            : task.status === "FINAL_REVIEW"
+              ? "Yakuniy imzochi"
+              : task.executorName,
+        minutes: Math.max(
+          0,
+          Math.floor((now - Date.parse(task.stageDueAt)) / 60000),
+        ),
+      }
+    : undefined;
+  const signatures = task.currentSignatures;
 
   const canSign =
     (user.role === "DEPUTY" && task.status === "DEPUTY_REVIEW") ||
@@ -94,39 +123,43 @@ export function TaskDetailPage() {
     setAction(value);
   }
 
-  function confirmAction() {
-    if (!action || !task || !user) return;
+  async function confirmAction() {
+    if (!action || !task || !user || busy) return;
 
     try {
       if (action === "accept") {
-        store.acceptTask(task.id, user);
+        await actions.acceptTask.mutateAsync(task.id);
       }
 
       if (action === "submit") {
-        store.submitTask(task.id, user, reportText || task.reportText || "");
+        await actions.submitReport.mutateAsync({
+          id: task.id,
+          payload: {
+            report_text: reportText || task.reportText || "",
+          },
+        });
       }
 
       if (action === "sign") {
-        store.signTask(task.id, user);
+        await approvals.signTask.mutateAsync(task.id);
       }
 
       if (action === "return") {
-        store.returnTask(task.id, user, reason);
+        await approvals.returnTask.mutateAsync({ id: task.id, reason });
       }
 
       if (action === "cancel") {
-        store.cancelTask(task.id, user, reason);
+        await actions.cancelTask.mutateAsync({ id: task.id, reason });
       }
 
       if (action === "deadline") {
         if (!deadline) throw new Error("Yangi muddatni kiriting.");
 
-        store.changeDeadline(
-          task.id,
-          user,
-          new Date(`${deadline}:00+05:00`).toISOString(),
+        await actions.changeDeadline.mutateAsync({
+          id: task.id,
+          dueAt: new Date(`${deadline}:00+05:00`).toISOString(),
           reason,
-        );
+        });
       }
 
       setAction(null);
@@ -174,9 +207,7 @@ export function TaskDetailPage() {
               Topshiriq bergan
             </dt>
             <dd className="mt-1 text-sm font-medium">
-              {task.timeline.find(
-                (event) => event.toStatus === "NEW",
-              )?.actorName ?? "Ma'lumot mavjud emas"}
+              {task.creatorName}
             </dd>
           </div>
 
@@ -339,8 +370,7 @@ export function TaskDetailPage() {
                 <p className="text-xs text-muted-foreground">Yo'nalish</p>
                 <p className="mt-1 font-medium">
                   {
-                    directions.find((item) => item.id === task.directionId)
-                      ?.name
+                    task.directionName
                   }
                 </p>
               </div>
@@ -348,7 +378,7 @@ export function TaskDetailPage() {
               <div>
                 <p className="text-xs text-muted-foreground">Mas'ul ijrochi</p>
                 <p className="mt-1 font-medium">
-                  {executors.find((item) => item.id === task.executorId)?.name}
+                  {task.executorName}
                 </p>
               </div>
 
@@ -433,7 +463,15 @@ export function TaskDetailPage() {
                         setError("");
 
                         try {
-                          await store.uploadDocument(task.id, user, file);
+                          const data = new FormData();
+                          data.append("file", file);
+                          data.append("channel", "WEB");
+                          data.append("live_photo", "false");
+
+                          await documents.uploadDocument.mutateAsync({
+                            taskId: task.id,
+                            data,
+                          });
                           setNotice("Hujjat biriktirildi.");
                         } catch (exception) {
                           setError(
@@ -483,7 +521,7 @@ export function TaskDetailPage() {
                     type="button"
                     onClick={() => {
                       setPreview(document);
-                      setPreviewOpened(!document.url && document.scanStatus === "SAFE");
+                      setPreviewOpened(false);
                     }}
                     aria-label="Hujjatni ko'rish"
                     className="flex size-11 shrink-0 items-center justify-center rounded-lg border text-primary hover:bg-blue-50"
@@ -560,11 +598,16 @@ export function TaskDetailPage() {
             {hasPermission(user.role, PERMISSIONS.COMMENT) && (
               <form
                 className="mt-5 space-y-3"
-                onSubmit={(event) => {
+                onSubmit={async (event) => {
                   event.preventDefault();
 
                   try {
-                    store.addComment(task.id, user, comment);
+                    if (busy || !comment.trim()) return;
+
+                    await actions.addComment.mutateAsync({
+                      id: task.id,
+                      text: comment.trim(),
+                    });
                     setComment("");
                     setError("");
                   } catch (exception) {
@@ -767,12 +810,13 @@ export function TaskDetailPage() {
               </button>
 
               <button
+                disabled={busy}
                 onClick={confirmAction}
                 className={action === "cancel"
                   ? "min-h-11 rounded-xl bg-destructive px-5 font-medium text-white"
                   : "min-h-11 rounded-xl bg-primary px-5 font-medium text-white"}
               >
-                Tasdiqlash
+                {busy ? "Bajarilmoqda..." : "Tasdiqlash"}
               </button>
             </>
           }
@@ -841,10 +885,21 @@ export function TaskDetailPage() {
               </button>
 
               <button
-                disabled={!previewOpened || preview.scanStatus !== "SAFE"}
-                onClick={() => {
-                  store.markDocumentViewed(task.id, preview.id, user);
-                  setPreview(null);
+                disabled={busy || !previewOpened || preview.scanStatus !== "SAFE"}
+                onClick={async () => {
+                  try {
+                    await documents.markViewed.mutateAsync({
+                      taskId: task.id,
+                      documentId: preview.id,
+                    });
+                    setPreview(null);
+                  } catch (exception) {
+                    setError(
+                      exception instanceof Error
+                        ? exception.message
+                        : "Hujjatni tasdiqlashda xatolik.",
+                    );
+                  }
                 }}
                 className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 font-medium text-white"
               >
@@ -862,23 +917,15 @@ export function TaskDetailPage() {
               onReady={setPreviewOpened}
             />
           ) : (
-            <div className="rounded-2xl border bg-background p-7">
-              <p className="mb-5 text-xs font-semibold text-gold-foreground">
-                Namunaviy hujjat
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-muted/40 p-8 text-center">
+              <FileText size={32} className="text-muted-foreground" />
+
+              <p className="text-sm font-semibold">
+                Hujjatni ochib bo'lmadi
               </p>
 
-              <h3 className="text-center text-xl font-semibold">
-                IJRO HISOBOTI
-              </h3>
-
-              <div className="mt-6 space-y-3 text-sm">
-                <p><strong>Raqami:</strong> {task.number}</p>
-                <p><strong>Topshiriq:</strong> {task.title}</p>
-                <p><strong>Ijrochi:</strong> {preview.uploadedBy}</p>
-              </div>
-
-              <p className="mt-6 border-t pt-4 text-xs text-muted-foreground">
-                Demo ma'lumotlar. Haqiqiy fayl backend orqali olinadi.
+              <p className="text-xs text-muted-foreground">
+                Fayl havolasi mavjud emas yoki muddati tugagan.
               </p>
             </div>
           )}
