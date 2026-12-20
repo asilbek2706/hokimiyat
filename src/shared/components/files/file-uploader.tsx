@@ -1,4 +1,4 @@
-import { useSettingsStore } from "../../../features/settings/settings.store";
+import { useSettingsController } from "@/controllers/settings/use-settings-controller";
 import { useRef, useState } from "react";
 import { CloudUpload, X } from "lucide-react";
 import { FileIcon } from "./file-icon";
@@ -19,14 +19,20 @@ const extensions = [
 export function FileUploader({
   value,
   onChange,
-  disabled = false,
+  disabled: externallyDisabled = false,
   maxSizeMB: customLimit,
 }: FileUploaderProps) {
   const input = useRef<HTMLInputElement>(null);
 
-  const configuredLimit = useSettingsStore(
-    (state) => state.settings.fileLimit,
-  );
+  const { settings } = useSettingsController();
+
+  const configuredLimit = settings.data?.file_limit_mb ?? 0;
+
+  const disabled =
+    externallyDisabled ||
+    settings.isPending ||
+    settings.isError ||
+    configuredLimit <= 0;
 
   const maxSizeMB = Math.min(
     customLimit ?? configuredLimit,
@@ -115,7 +121,11 @@ export function FileUploader({
           <span className="mt-4 text-xs leading-5 text-muted-foreground">
             PDF, DOCX, XLSX, JPG, PNG, HEIC
             <br />
-            Maksimal hajm: {maxSizeMB} MB
+            {settings.isPending
+              ? "Sozlamalar yuklanmoqda..."
+              : settings.isError
+                ? "Fayl cheklovini olishda xatolik"
+                : `Maksimal hajm: ${maxSizeMB} MB`}
           </span>
         </button>
       ) : (
@@ -145,6 +155,16 @@ export function FileUploader({
             <X size={17} />
           </button>
         </div>
+      )}
+
+      {settings.isError && (
+        <button
+          type="button"
+          onClick={() => void settings.refetch()}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Qayta urinish
+        </button>
       )}
 
       {error && (
