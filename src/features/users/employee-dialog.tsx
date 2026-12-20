@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { Save } from "lucide-react";
 
-import { usersService } from "@/services/users/users.service";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  useDirectionsOptions,
-  useMahallasOptions,
-} from "@/controllers/administration/use-directory-options";
-import { ApiValidationAlert } from "@/shared/components/feedback/api-validation-alert";
+import { useAdministrationStore } from "../administration/stores/administration.store";
 import type { ManagedEmployee } from "../administration/types/administration.types";
 
 import {
@@ -15,7 +9,7 @@ import {
   type Role,
 } from "../../shared/constants/permissions";
 
-
+import { directions } from "../../mocks/data";
 
 import { OfficeDialog } from "../../shared/components/overlays/office-dialog";
 import { OfficeInput } from "../../shared/components/forms/office-input";
@@ -32,15 +26,7 @@ export function EmployeeDialog({
   employee,
   onClose,
 }: EmployeeDialogProps) {
-  const queryClient = useQueryClient();
-  const directionQuery = useDirectionsOptions();
-  const mahallaQuery = useMahallasOptions();
-
-  const directions = directionQuery.data ?? [];
-  const mahallas = mahallaQuery.data ?? [];
-
-  const [pending, setPending] = useState(false);
-  const [serverError, setServerError] = useState<unknown>(null);
+  const { mahallas, saveEmployee } = useAdministrationStore();
 
   const [draft, setDraft] = useState<ManagedEmployee>(() =>
     employee ?? {
@@ -61,15 +47,7 @@ export function EmployeeDialog({
   const update = (values: Partial<ManagedEmployee>) =>
     setDraft((current) => ({ ...current, ...values }));
 
-  async function submit() {
-    if (pending) return;
-
-    setError("");
-    setServerError(null);
-    if (pending) return;
-
-    setError("");
-    setServerError(null);
+  function submit() {
     try {
       if (!draft.fullName.trim() || !draft.position.trim()) {
         throw new Error("F.I.Sh. va lavozimni kiriting.");
@@ -92,42 +70,20 @@ export function EmployeeDialog({
         );
       }
 
-      setPending(true);
-
-      const payload = {
-        full_name: draft.fullName.trim(),
+      saveEmployee({
+        ...draft,
+        fullName: draft.fullName.trim(),
         position: draft.position.trim(),
-        phone: draft.phone.trim(),
-        role: draft.role,
-        direction: draft.directionId || null,
-        mahalla: draft.mahallaId || null,
-        active: draft.active,
-      };
-
-      if (employee) {
-        await usersService.usersPartialUpdate(employee.id, payload);
-      } else {
-        await usersService.usersCreate(payload);
-      }
-
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["users"] }),
-        queryClient.invalidateQueries({ queryKey: ["audit"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["task-form"] }),
-      ]);
+      });
 
       onClose();
-    } catch (exception) {
-      if (exception instanceof Error && !("response" in exception)) {
-        setError(exception.message);
-      } else {
-        setServerError(exception);
-      }
-    } finally {
-      setPending(false);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Xatolik yuz berdi.",
+      );
     }
   }
+
   const selectStyle =
     "min-h-11 w-full rounded-[14px] border bg-card px-3 text-sm";
 
@@ -136,22 +92,22 @@ export function EmployeeDialog({
       wide
       title={employee ? "Xodimni tahrirlash" : "Yangi xodim"}
       description="Xodim ma'lumotlari va tizimdagi vakolatlari."
-      onClose={() => { if (!pending) onClose(); }}
+      onClose={onClose}
       footer={
         <>
           <button
-            disabled={pending} onClick={onClose}
+            onClick={onClose}
             className="min-h-11 rounded-lg border px-5 text-sm font-medium hover:bg-muted"
           >
             Bekor qilish
           </button>
 
           <button
-            disabled={pending || directionQuery.isPending || mahallaQuery.isPending || directionQuery.isError || mahallaQuery.isError} onClick={() => void submit()}
+            onClick={submit}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white hover:bg-primary/90"
           >
             <Save size={17} />
-            {pending ? "Saqlanmoqda..." : "Saqlash"}
+            Saqlash
           </button>
         </>
       }
@@ -311,26 +267,6 @@ export function EmployeeDialog({
           disabled={!draft.telegramId}
           onChange={(active) => update({ active })}
         />
-
-        {(directionQuery.isError || mahallaQuery.isError) && (
-          <p className="text-sm text-destructive">
-            Yo'nalish yoki mahallalarni yuklab bo'lmadi.
-          </p>
-        )}
-
-        {serverError != null && (
-          <ApiValidationAlert error={serverError} />
-        )}
-
-        {(directionQuery.isError || mahallaQuery.isError) && (
-          <p className="text-sm text-destructive">
-            Yo'nalish yoki mahallalarni yuklab bo'lmadi.
-          </p>
-        )}
-
-        {serverError != null && (
-          <ApiValidationAlert error={serverError} />
-        )}
 
         {error && (
           <p

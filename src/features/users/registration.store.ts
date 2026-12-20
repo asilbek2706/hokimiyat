@@ -19,6 +19,32 @@ interface RegistrationStore {
   reject: (requestId: string) => void;
 }
 
+const initialRequests: TelegramRequest[] = [
+  {
+    id: "registration-1",
+    telegramId: "900000001",
+    fullName: "Madina Ismoilova",
+    phone: "+998000000001",
+    createdAt: new Date(Date.now() - 1800000).toISOString(),
+    status: "PENDING",
+  },
+  {
+    id: "registration-2",
+    telegramId: "900000002",
+    fullName: "Azizbek Aliyev",
+    phone: "+998000000002",
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+    status: "PENDING",
+  },
+  {
+    id: "registration-3",
+    telegramId: "900000003",
+    fullName: "Nodira Salimova",
+    phone: "+998000000003",
+    createdAt: new Date(Date.now() - 7200000).toISOString(),
+    status: "PENDING",
+  },
+];
 
 function requireAdmin() {
   if (useSessionStore.getState().user?.role !== "ADMIN") {
@@ -28,7 +54,7 @@ function requireAdmin() {
 
 export const useRegistrationStore =
   create<RegistrationStore>((set, get) => ({
-    requests: [],
+    requests: initialRequests,
 
     approve(requestId, employeeId) {
       requireAdmin();
@@ -96,4 +122,3 @@ export const useRegistrationStore =
       }));
     },
   }));
-

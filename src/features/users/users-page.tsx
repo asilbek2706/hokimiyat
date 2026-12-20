@@ -1,7 +1,7 @@
 import { Upload } from "lucide-react";
-import { ConnectedEmployeeImport as EmployeeImport } from "./employee-import";
-import { ConnectedRegistrationPage as TelegramRequests } from "@/features/registration/connected-registration-page";
-
+import { EmployeeImport } from "./employee-import";
+import { TelegramRequests } from "./telegram-requests";
+import { useRegistrationStore } from "./registration.store";
 import { EmployeeProfile } from "./employee-profile";
 import { useState } from "react";
 import {
@@ -11,22 +11,17 @@ import {
   Users,
   Send,
   UserRoundCheck,
-
+  ArrowRight,
 } from "lucide-react";
 
-import { useSessionStore } from "@/stores/auth/session.store";
-import { useEmployeeDirectory } from "@/controllers/users/use-employee-directory";
-import { useQuery } from "@tanstack/react-query";
-import { registrationService } from "@/services/registration/registration.service";
-import { delegationsService } from "@/services/delegations/delegations.service";
-import { PageSkeleton } from "@/shared/components/feedback/page-skeleton";
-import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
-import { ConnectedDelegationsPage } from "@/features/delegations/connected-delegations-page";
+import { useSessionStore } from "../auth/session.store";
+import { useAdministrationStore } from "../administration/stores/administration.store";
+import { useDelegationStore } from "../delegations/delegation.store";
 
 import type { ManagedEmployee } from "../administration/types/administration.types";
 
 import { EmployeeDialog } from "./employee-dialog";
-import { CreateDelegationDialog } from "@/features/delegations/components/create-delegation-dialog";
+import { DelegationDialog } from "../delegations/delegation-dialog";
 
 import { ROLE_LABELS } from "../../shared/constants/permissions";
 
@@ -39,36 +34,13 @@ import { EmptyState } from "../../shared/components/feedback/empty-state";
 import { ExportButtons } from "../../shared/components/files/export-buttons";
 import { Pagination } from "../../shared/components/navigation/pagination";
 import { OfficeTooltip } from "../../shared/components/overlays/office-tooltip";
-
+import { tashkentDate } from "../analytics/analytics.utils";
 
 export function UsersPage() {
   const user = useSessionStore((state) => state.user);
 
-  const directory = useEmployeeDirectory(user?.id);
-
-  const employees = directory.data?.employees ?? [];
-  const mahallas = directory.data?.mahallas ?? [];
-
-  const registrationCount = useQuery({
-    queryKey: ["registration", "pending-count", user?.id],
-    enabled: user?.role === "ADMIN",
-    queryFn: ({ signal }) =>
-      registrationService.registrationRequestsList(
-        { page: 1, page_size: 1, status: "PENDING" },
-        signal,
-      ),
-  });
-
-  const delegationCount = useQuery({
-    queryKey: ["delegations", "count", user?.id],
-    enabled: Boolean(user),
-    queryFn: ({ signal }) =>
-      delegationsService.delegationsList(
-        { page: 1, page_size: 1 },
-        signal,
-      ),
-  });
-  
+  const { employees, mahallas } = useAdministrationStore();
+  const { items, revoke } = useDelegationStore();
 
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
@@ -81,27 +53,18 @@ export function UsersPage() {
   const [delegation, setDelegation] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
-  
+  const registrations = useRegistrationStore(
+    (state) => state.requests,
+  );
 
   const [selected, setSelected] =
     useState<ManagedEmployee | undefined>();
 
   if (!user) return null;
 
-  if (directory.isPending) return <PageSkeleton />;
-
-  if (directory.isError) {
-    return (
-      <ApiErrorState
-        message="Xodimlarni yuklashda xatolik yuz berdi."
-        onRetry={() => void directory.refetch()}
-      />
-    );
-  }
-
   const admin = user.role === "ADMIN";
   const mayor = user.role === "MAYOR";
-  
+  const today = tashkentDate(new Date());
 
   const filtered = employees.filter((employee) => {
     const text = [
@@ -137,7 +100,9 @@ export function UsersPage() {
           {
             key: "telegram",
             label: "Telegram arizalari",
-            count: registrationCount.data?.count ?? "—",
+            count: registrations.filter(
+              (item) => item.status === "PENDING",
+            ).length,
           },
         ]
       : []),
@@ -164,7 +129,7 @@ export function UsersPage() {
     {
       key: "delegations",
       label: "Vaqtinchalik vakolatlar",
-      count: delegationCount.data?.count ?? "—",
+      count: items.length,
     },
   ];
 
@@ -284,12 +249,73 @@ export function UsersPage() {
         {tab === "telegram" && admin ? (
           <TelegramRequests />
         ) : tab === "delegations" ? (
-          <div className="p-5">
-            <ConnectedDelegationsPage />
-          </div>
+          !items.length ? (
+            <EmptyState
+              icon={ShieldCheck}
+              title="Vaqtinchalik vakolatlar mavjud emas"
+              description="Belgilangan imzolovchilar shu yerda ko'rinadi."
+            />
+          ) : (
+            <div className="divide-y">
+              {items.map((item) => {
+                const owner = employees.find(
+                  (entry) => entry.id === item.ownerId,
+                );
+
+                const substitute = employees.find(
+                  (entry) => entry.id === item.substituteId,
+                );
+
+                const active =
+                  !item.revokedAt &&
+                  item.start <= today &&
+                  item.end >= today;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-5 p-5"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                        {owner?.fullName}
+                        <ArrowRight size={17} className="text-primary" />
+                        {substitute?.fullName}
+                      </div>
+
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {item.start} — {item.end}
+                      </p>
+
+                      <p className="mt-2 text-sm">{item.reason}</p>
+                    </div>
+
+                    <OfficeBadge variant={active ? "success" : "neutral"}>
+                      {item.revokedAt
+                        ? "Bekor qilingan"
+                        : active
+                          ? "Faol"
+                          : item.start > today
+                            ? "Rejalashtirilgan"
+                            : "Tugagan"}
+                    </OfficeBadge>
+
+                    {admin && !item.revokedAt && item.end >= today && (
+                      <button
+                        onClick={() => revoke(item.id)}
+                        className="min-h-11 rounded-lg border px-4 text-sm text-destructive hover:bg-[#f9e7e6]"
+                      >
+                        Bekor qilish
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )
         ) : (
           <>
-<div className="flex flex-wrap items-center gap-3 p-4">
+            <div className="flex flex-wrap items-center gap-3 p-4">
               <SearchInput
                 value={search}
                 placeholder="F.I.Sh., lavozim yoki telefon..."
@@ -486,19 +512,19 @@ export function UsersPage() {
       )}
       {importOpen && admin && (
         <EmployeeImport
-          onClose={() => { setImportOpen(false); void directory.refetch(); }}
+          onClose={() => setImportOpen(false)}
         />
       )}
 
       {dialog && admin && (
         <EmployeeDialog
           employee={selected}
-          onClose={() => { setDialog(false); void directory.refetch(); }}
+          onClose={() => setDialog(false)}
         />
       )}
 
       {delegation && admin && (
-        <CreateDelegationDialog onSaved={() => setDelegation(false)}
+        <DelegationDialog
           onClose={() => setDelegation(false)}
         />
       )}

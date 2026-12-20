@@ -1,6 +1,6 @@
 import { DistributionPanel } from "../../shared/components/data-display/distribution-panel";
 import { AdminMahallasPage } from "./admin-mahallas-page";
-import { useMahallaMonitoring } from "@/controllers/mahallas/use-mahalla-monitoring";
+import { useAdministrationStore } from "../administration/stores/administration.store";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -12,15 +12,15 @@ import {
   Building2,
 } from "lucide-react";
 
-import { useSessionStore } from "@/stores/auth/session.store";
-
+import { useSessionStore } from "../auth/session.store";
+import { useTaskStore, canViewTask } from "../tasks/task.store";
 
 import {
   formatDate,
 } from "../tasks/task.constants";
 
 import {
-
+  calculateMetrics,
   currentMonth,
   tashkentDate,
 } from "../analytics/analytics.utils";
@@ -70,74 +70,32 @@ export function MahallasPage() {
 }
 
 function MahallasMonitoringPage() {
-
+  const mahallas = useAdministrationStore((state) => state.mahallas);
   const user = useSessionStore((state) => state.user);
-
+  const tasks = useTaskStore((state) => state.tasks);
 
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState(currentMonth);
   const [filter, setFilter] = useState("");
   const [selectedId, setSelectedId] = useState("");
 
-  const monitoring = useMahallaMonitoring(month);
-  const { mahallas, tasks } = monitoring;
-
   if (!user) return null;
-
-  if (monitoring.isLoading) {
-    return (
-      <div className="rounded-[20px] border bg-card p-8 text-sm text-muted-foreground">
-        Mahallalar yuklanmoqda...
-      </div>
-    );
-  }
-
-  if (monitoring.isError) {
-    return (
-      <div className="rounded-[20px] border bg-card p-8">
-        <p className="text-sm text-destructive">
-          Ma'lumotlarni yuklashda xatolik yuz berdi.
-        </p>
-        <button
-          className="mt-3 text-sm font-medium text-primary"
-          onClick={() => void monitoring.refresh()}
-        >
-          Qayta urinish
-        </button>
-      </div>
-    );
-  }
 
   const admin = user.role === "ADMIN";
 
   const visible = tasks.filter(
     (task) =>
-      
-      tashkentDate(task.created_at).slice(0, 7) === month,
+      canViewTask(task, user) &&
+      tashkentDate(task.createdAt).slice(0, 7) === month,
   );
 
   const rows = mahallas
     .map((mahalla) => {
       const assigned = visible.filter(
-        (task) => task.mahalla === mahalla.id,
+        (task) => task.mahallaId === mahalla.id,
       );
 
-      const total = assigned.length;
-      const completed = assigned.filter(
-        (task) => task.status === "COMPLETED"
-      ).length;
-      const overdue = assigned.filter(
-        (task) => task.is_overdue
-      ).length;
-
-      const metrics = {
-        total,
-        completed,
-        overdue,
-        completionRate: total
-          ? Math.round((completed / total) * 100)
-          : 0,
-      };
+      const metrics = calculateMetrics(assigned);
 
       const status: keyof typeof statusConfig =
         !metrics.total
@@ -189,7 +147,7 @@ function MahallasMonitoringPage() {
             <ExportButtons
               filename="Mahallalar-reytingi"
               report={{
-                title: "Mahallalar reytingi",
+                title: "Mahallalar reytingi — demo",
                 description: `Hisobot oyi: ${month}`,
                 columns: [
                   "O'rin",
@@ -308,7 +266,7 @@ function MahallasMonitoringPage() {
           </h2>
 
           <OfficeBadge variant="gold">
-            Oylik ijro ko‘rsatkichlari
+            Demo mezonlari
           </OfficeBadge>
         </div>
       )}
@@ -492,7 +450,7 @@ function MahallasMonitoringPage() {
                       </p>
 
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDate(task.due_at)}
+                        {formatDate(task.dueAt)}
                       </p>
                     </div>
 

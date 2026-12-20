@@ -5,9 +5,7 @@ import { LoaderCircle, Upload } from "lucide-react";
 import { OfficeDialog } from "../../shared/components/overlays/office-dialog";
 import { OfficeSelect } from "../../shared/components/forms/office-select";
 import { FileUploader } from "../../shared/components/files/file-uploader";
-import { useDocumentMutations } from "@/controllers/documents/use-document-controller";
-import { getCameraCapture } from "@/shared/lib/camera-capture";
-import { useQueryClient } from "@tanstack/react-query";
+import { useTaskStore } from "../tasks/task.store";
 import type { Task, User } from "../../shared/types/domain";
 
 interface UploadDocumentDialogProps {
@@ -20,6 +18,7 @@ interface UploadDocumentDialogProps {
 
 export function UploadDocumentDialog({
   initialMode = "file",
+  user,
   tasks,
   onClose,
   onUploaded,
@@ -33,8 +32,7 @@ export function UploadDocumentDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const { uploadDocument } = useDocumentMutations();
-  const queryClient = useQueryClient();
+  const upload = useTaskStore((state) => state.uploadDocument);
 
   const available = tasks.filter(
     (task) => !["NEW", "COMPLETED", "CANCELLED"].includes(task.status),
@@ -51,42 +49,7 @@ export function UploadDocumentDialog({
     setError("");
 
     try {
-      const capture = getCameraCapture(file);
-
-      if (capture && capture.taskId !== selected.id) {
-        throw new Error("Surat boshqa topshiriqqa tegishli.");
-      }
-
-      if (selected.requirement === "LIVE_PHOTO" && !capture) {
-        throw new Error("Jonli kamera orqali suratga oling.");
-      }
-
-      const data = new FormData();
-
-      data.append("file", file);
-      data.append("channel", "WEB");
-      data.append("live_photo", capture ? "true" : "false");
-
-      if (capture) {
-        data.append("captured_at", capture.capturedAt);
-
-        if (capture.original) {
-          data.append("original_file", capture.original);
-        }
-
-        if (capture.location) {
-          data.append("capture_location", capture.location);
-        }
-      }
-
-      await uploadDocument.mutateAsync({
-        taskId: selected.id,
-        data,
-      });
-
-      await queryClient.invalidateQueries({
-        queryKey: ["tasks"],
-      });
+      await upload(selected.id, user, file);
       onUploaded();
     } catch (error) {
       setError(
