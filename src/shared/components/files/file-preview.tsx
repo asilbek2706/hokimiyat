@@ -121,7 +121,7 @@ export function FilePreview({
             }
           >
             {safe
-              ? (sample ? "Tekshirilgan (demo)" : "Tekshirilgan")
+              ? "Tekshirilgan (demo)"
               : file.scanStatus === "PENDING"
                 ? "Kutilmoqda"
                 : "Rad etilgan"}

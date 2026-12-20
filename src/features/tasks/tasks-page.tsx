@@ -1,5 +1,3 @@
-import { demoEnabled } from "@/stores/auth/session.store";
-import { ConnectedTasksPage } from "./pages/connected-tasks-page";
 import { PageHeader } from "../../shared/components/layout/page-header";
 import { SearchInput } from "../../shared/components/filters/search-input";
 import { DateRangeFilter } from "../../shared/components/filters/date-range-filter";
@@ -28,10 +26,6 @@ import { TASK_STATUS_LABELS, type TaskStatus } from "../../shared/types/domain";
 import { StatusBadge } from "../../shared/components/data-display/status-badge";
 
 export function TasksPage() {
-  return demoEnabled ? <DemoTasksPage /> : <ConnectedTasksPage />;
-}
-
-function DemoTasksPage() {
   const user = useSessionStore((state) => state.user);
   const tasks = useTaskStore((state) => state.tasks);
 
@@ -147,7 +141,7 @@ function DemoTasksPage() {
           }}
         />
       )}
-      <PageHeader
+            <PageHeader
         title="Topshiriqlar reyestri"
         description="Topshiriqlar ijrosi, muddatlari va imzo holatlarini boshqarish."
         actions={
@@ -313,21 +307,15 @@ function DemoTasksPage() {
 
                       <div className="mt-2 flex flex-wrap gap-2 text-xs">
                         {task.isMayorTask && (
-                          <OfficeBadge variant="gold">
-                            Hokim topshirig'i
-                          </OfficeBadge>
+                          <OfficeBadge variant="gold">Hokim topshirig'i</OfficeBadge>
                         )}
 
                         {task.isExtended && (
-                          <OfficeBadge variant="warning">
-                            Muddat uzaytirilgan
-                          </OfficeBadge>
+                          <OfficeBadge variant="warning">Muddat uzaytirilgan</OfficeBadge>
                         )}
 
                         {task.hasDocumentProblem && (
-                          <OfficeBadge variant="danger">
-                            Hujjat muammosi
-                          </OfficeBadge>
+                          <OfficeBadge variant="danger">Hujjat muammosi</OfficeBadge>
                         )}
                       </div>
                     </td>
@@ -440,3 +428,7 @@ function DemoTasksPage() {
     </section>
   );
 }
+
+
+
+
