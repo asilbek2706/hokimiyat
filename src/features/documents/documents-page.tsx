@@ -1,3 +1,6 @@
+import { useConnectedTaskRegistry } from "@/controllers/tasks/use-connected-task-registry";
+import { PageSkeleton } from "@/shared/components/feedback/page-skeleton";
+import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
 import { DocumentActions } from "./document-actions";
 import { ExportButtons } from "../../shared/components/files/export-buttons";
 import { useState } from "react";
@@ -10,10 +13,10 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-import { useSessionStore } from "../auth/session.store";
+import { useSessionStore } from "@/stores/auth/session.store";
 import {
-  useTaskStore,
-  canViewTask,
+
+
   currentDocuments,
 } from "../tasks/task.store";
 
@@ -62,9 +65,9 @@ function fileType(name: string) {
 export function DocumentsPage() {
   const user = useSessionStore((state) => state.user);
 
-  const tasks = useTaskStore((state) => state.tasks);
+  const registry = useConnectedTaskRegistry("documents");
 
-  const markViewed = useTaskStore((state) => state.markDocumentViewed);
+  
 
   const [search, setSearch] = useState("");
   const [type, setType] = useState("all");
@@ -80,7 +83,20 @@ export function DocumentsPage() {
 
   if (!user) return null;
 
-  const visibleTasks = tasks.filter((task) => canViewTask(task, user));
+  if (registry.isPending) {
+    return <PageSkeleton />;
+  }
+
+  if (registry.isError) {
+    return (
+      <ApiErrorState
+        message="Hujjatlarni yuklashda xatolik yuz berdi."
+        onRetry={() => void registry.refetch()}
+      />
+    );
+  }
+
+  const visibleTasks = registry.data;
 
   const canUpload = hasPermission(user.role, PERMISSIONS.SUBMIT_REPORT);
 
@@ -345,17 +361,11 @@ export function DocumentsPage() {
             <div className="divide-y">
               {rows.map(({ file, task }) => {
                 const open = () => {
-                  if (
-                    file.scanStatus === "SAFE" &&
-                    file.url &&
-                    ["pdf", "jpg", "jpeg", "png"].includes(
-                      file.name.split(".").pop()?.toLowerCase() ?? "",
-                    )
-                  ) {
-                    markViewed(task.id, file.id, user);
+                  if (!file.url || file.scanStatus !== "SAFE") {
+                    setMessage("Hujjat hozircha ko'rish uchun mavjud emas.");
+                    return;
                   }
-
-                  setPreview(file);
+setPreview(file);
                 };
 
                 return (

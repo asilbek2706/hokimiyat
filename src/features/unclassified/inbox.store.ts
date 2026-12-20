@@ -1,6 +1,5 @@
 import { create } from "zustand";
 
-import { directions } from "../../mocks/data";
 
 import type {
   TaskDocument,
@@ -20,33 +19,8 @@ export interface InboxDocument {
   receivedAt: string;
 }
 
-const filenames = [
-  "Moliyaviy_hisobot.xlsx",
-  "Investitsiya_loyihalari.pdf",
-  "Ijtimoiy_soha.xlsx",
-  "Sugorish_tizimi.pdf",
-  "Oilalar_royxati.xlsx",
-  "Mahalla_hisoboti.pdf",
-  "Qo'shimcha_malumot.pdf",
-  "Oylik_natijalar.xlsx",
-];
 
-const ages = [31, 8, 27, 4, 16, 42, 2, 11];
 
-const initial: InboxDocument[] = filenames.map((name, index) => {
-  const direction = directions[index % directions.length];
-
-  return {
-    id: `inbox-${index + 1}`,
-    name,
-    sender: `Mas'ul xodim ${index + 1}`,
-    group: `${direction.name} · Ishchi guruh`,
-    directionId: direction.id,
-    receivedAt: new Date(
-      Date.now() - ages[index] * 3600000,
-    ).toISOString(),
-  };
-});
 
 const cache = new Map<string, Promise<TaskDocument>>();
 
@@ -143,7 +117,7 @@ interface InboxStore {
 }
 
 export const useInboxStore = create<InboxStore>((set, get) => ({
-  items: initial,
+  items: [],
 
   async attach(id, taskId, user) {
     const item = get().items.find((entry) => entry.id === id);
@@ -233,3 +207,4 @@ export const useInboxStore = create<InboxStore>((set, get) => ({
     }));
   },
 }));
+

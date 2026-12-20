@@ -1,7 +1,7 @@
 import { getCameraCapture } from "../../shared/lib/camera-capture";
 import { getCurrentDelay } from "./task.metrics";
 import { create } from "zustand";
-import { demoTasks, directions } from "../../mocks/data";
+
 import {
   PERMISSIONS,
   hasPermission,
@@ -14,7 +14,6 @@ import type {
   TaskStatus,
   DocumentRequirement,
 } from "../../shared/types/domain";
-import { executors } from "./task.constants";
 
 export interface CreateTaskInput {
   title: string;
@@ -129,179 +128,7 @@ function hasReport(task: Task) {
   return documents.length > 0;
 }
 
-function seedTimeline(task: Task): Task["timeline"] {
-  const executor = executors.find(
-    (item) => item.id === task.executorId,
-  );
 
-  const stages: TaskStatus[] = [
-    "NEW",
-    "IN_PROGRESS",
-    "DEPUTY_REVIEW",
-    "FINAL_REVIEW",
-    "COMPLETED",
-  ];
-
-  let path = stages.slice(
-    0,
-    stages.indexOf(task.status) + 1,
-  );
-
-  if (task.status === "RETURNED") {
-    path = ["NEW", "IN_PROGRESS", "DEPUTY_REVIEW", "RETURNED"];
-  }
-
-  if (task.status === "CANCELLED") {
-    path = ["NEW", "CANCELLED"];
-  }
-
-  const start = Date.parse(task.createdAt);
-
-  const end = Math.max(
-    start,
-    Math.min(
-      Date.now(),
-      task.completedAt
-        ? Date.parse(task.completedAt)
-        : Date.parse(task.stageDueAt) - 86400000,
-    ),
-  );
-
-  const actions: Record<TaskStatus, string> = {
-    NEW: "Topshiriq yaratildi",
-    IN_PROGRESS: "Topshiriq qabul qilindi",
-    DEPUTY_REVIEW: "Hisobot topshirildi",
-    FINAL_REVIEW: "Birinchi imzo qo'yildi",
-    COMPLETED: "Yakuniy imzo qo'yildi",
-    RETURNED: "Tuzatish uchun qaytarildi",
-    CANCELLED: "Topshiriq bekor qilindi",
-  };
-
-  const actors: Record<TaskStatus, string> = {
-    NEW: "Tuman hokimi",
-    IN_PROGRESS: executor?.name ?? "Ijrochi",
-    DEPUTY_REVIEW: executor?.name ?? "Ijrochi",
-    FINAL_REVIEW: "Yo'nalish rahbari",
-    COMPLETED: "Yakuniy imzochi",
-    RETURNED: "Yo'nalish rahbari",
-    CANCELLED: "Tuman hokimi",
-  };
-
-  return path.map((status, index) => ({
-    id: `seed-${task.id}-${index}`,
-    actorName: actors[status],
-    action: actions[status],
-    occurredAt: new Date(
-      path.length === 1
-        ? start
-        : start + ((end - start) * index) / (path.length - 1),
-    ).toISOString(),
-    fromStatus: index > 0 ? path[index - 1] : undefined,
-    toStatus: status,
-    reason: status === "RETURNED"
-      ? "Hisobot ma'lumotlarini aniqlashtirish talab etiladi."
-      : undefined,
-  }));
-}
-
-function seedTasks(): Task[] {
-  const reviewSample = demoTasks.find(
-    (task) => task.status === "DEPUTY_REVIEW",
-  );
-
-  const samples = reviewSample ? [
-    ...demoTasks,
-    {
-      ...reviewSample,
-      id: "task-13",
-      number: "T-00013",
-      title: "Mahallalardagi bandlik ko'rsatkichlarini tekshirish",
-      description: "Bandlik bo'yicha yuborilgan hisobotni tekshirish.",
-      directionId: "finance",
-      executorId: "executor-1",
-    },
-  ] : demoTasks;
-
-  return samples.map((task, index) => {
-    const executor = executors.find(
-      (item) => item.id === task.executorId,
-    );
-
-    const timeline = seedTimeline(task);
-
-    const submitted = [
-      "DEPUTY_REVIEW",
-      "FINAL_REVIEW",
-      "COMPLETED",
-      "RETURNED",
-    ].includes(task.status);
-
-    const hash = (index + 1).toString(16).padStart(64, "0");
-
-    const documents: TaskDocument[] = submitted ? [{
-      id: `doc-${task.id}`,
-      name: task.requirement === "EXCEL"
-        ? "Hisobot.xlsx"
-        : "Dalolatnoma.pdf",
-      mimeType: task.requirement === "EXCEL"
-        ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        : "application/pdf",
-      uploadedBy: executor?.name ?? "Demo ijrochi",
-      uploadedAt: timeline.find(
-        (event) => event.toStatus === "DEPUTY_REVIEW",
-      )?.occurredAt ?? task.createdAt,
-      size: 124800,
-      version: 1,
-      channel: "TELEGRAM",
-      checksum: hash,
-      scanStatus: "SAFE",
-      viewedBy: [],
-    }] : [];
-
-    const round = task.status === "RETURNED" ? 2 : 1;
-    const signatures: Signature[] = [];
-
-    if (["FINAL_REVIEW", "COMPLETED"].includes(task.status)) {
-      signatures.push({
-        id: `sign-first-${task.id}`,
-        signerId: directions.find(
-          (direction) => direction.id === task.directionId,
-        )!.deputyId,
-        signerName: "Yo'nalish rahbari",
-        stage: "DEPUTY",
-        signedAt: timeline.find(
-          (event) => event.toStatus === "FINAL_REVIEW",
-        )?.occurredAt ?? task.createdAt,
-        documentHashes: [hash],
-        round,
-      });
-    }
-
-    if (task.status === "COMPLETED") {
-      signatures.push({
-        id: `sign-final-${task.id}`,
-        signerId: "final-1",
-        signerName: "Yakuniy imzochi",
-        stage: "FINAL",
-        signedAt: task.completedAt ?? task.createdAt,
-        documentHashes: [hash],
-        round,
-      });
-    }
-
-    return {
-      ...task,
-      mahallaId: executor?.mahallaId,
-      approvalRound: round,
-      documents,
-      signatures,
-      returnReason: task.status === "RETURNED"
-        ? "Hisobot ma'lumotlarini aniqlashtirish talab etiladi."
-        : undefined,
-      timeline,
-    };
-  });
-}
 
 interface TaskState {
   tasks: Task[];
@@ -397,7 +224,7 @@ export const useTaskStore = create<TaskState>((set, get) => {
   }
 
   return {
-    tasks: seedTasks(),
+    tasks: [],
 
     createTask(input, user) {
       if (!hasPermission(user.role, PERMISSIONS.CREATE_TASK)) {
@@ -836,6 +663,7 @@ export const useTaskStore = create<TaskState>((set, get) => {
     },
   };
 });
+
 
 
 

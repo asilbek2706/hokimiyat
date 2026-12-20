@@ -1,7 +1,9 @@
+import { ProfileDropdown } from "@/features/profile/components/profile-dropdown";
+import { useDashboardController } from "@/controllers/dashboard/use-dashboard-controller";
 import "../../shared/styles/layout.css";
 import { OfficeTooltip } from "../../shared/components/overlays/office-tooltip";
-import { OfficeSelect } from "../../shared/components/forms/office-select";
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useState } from "react";
 import {
   Building2,
   LayoutDashboard,
@@ -21,8 +23,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ChevronRight,
-  ChevronDown,
-  LogOut,
+
+
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -30,7 +32,7 @@ import {
   Link,
   Outlet,
   useLocation,
-  useNavigate,
+
 } from "react-router-dom";
 
 import {
@@ -126,6 +128,12 @@ const navigationGroups: NavigationGroup[] = [
     title: "Tashkiliy tuzilma",
     items: [
       {
+        to: "/directions",
+        label: "Yo'nalishlar",
+        icon: Building2,
+        roles: ["MAYOR", "FINAL_SIGNER", "DEPUTY", "EXECUTOR"],
+      },
+      {
         to: "/users",
         label: "Foydalanuvchilar",
         icon: Users,
@@ -157,19 +165,18 @@ function getCollapsedPreference() {
 
 export function MainLayout() {
   const user = useSessionStore((state) => state.user);
-  const signOut = useSessionStore((state) => state.signOut);
-  const switchRole = useSessionStore((state) => state.switchRole);
+
+
 
   const tasks = useTaskStore((state) => state.tasks);
+  const { dashboard } = useDashboardController();
 
-  const navigate = useNavigate();
   const location = useLocation();
 
   const [collapsed, setCollapsed] = useState(getCollapsedPreference);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
 
-  const profileRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     try {
@@ -183,31 +190,16 @@ export function MainLayout() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMobileOpen(false);
-        setProfileOpen(false);
-      }
-    }
 
-    function handlePointerDown(event: PointerEvent) {
-      if (
-        event.target instanceof Element &&
-        event.target.closest("[data-office-select-content]")
-      ) {
-        return;
-      }
-      if (
-        profileRef.current &&
-        !profileRef.current.contains(event.target as Node)
-      ) {
-        setProfileOpen(false);
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("pointerdown", handlePointerDown);
+
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("pointerdown", handlePointerDown);
+
     };
   }, []);
 
@@ -215,15 +207,23 @@ export function MainLayout() {
 
   const visibleTasks = tasks.filter((task) => canViewTask(task, user));
 
-  const activeTaskCount = visibleTasks.filter(
-    (task) => !["COMPLETED", "CANCELLED"].includes(task.status),
-  ).length;
+  const activeTaskCount = demoEnabled
+    ? visibleTasks.filter(
+        (task) => !["COMPLETED", "CANCELLED"].includes(task.status),
+      ).length
+    : (dashboard?.execution ?? 0) + (dashboard?.signing ?? 0);
 
-  const approvalCount = visibleTasks.filter((task) =>
-    user.role === "FINAL_SIGNER"
-      ? task.status === "FINAL_REVIEW"
-      : user.role === "DEPUTY" && task.status === "DEPUTY_REVIEW",
-  ).length;
+  const approvalCount = demoEnabled
+    ? visibleTasks.filter((task) =>
+        user.role === "FINAL_SIGNER"
+          ? task.status === "FINAL_REVIEW"
+          : user.role === "DEPUTY" && task.status === "DEPUTY_REVIEW",
+      ).length
+    : user.role === "FINAL_SIGNER"
+      ? dashboard?.finalReview ?? 0
+      : user.role === "DEPUTY"
+        ? dashboard?.deputyReview ?? 0
+        : 0;
 
   const initial = user.fullName.trim().charAt(0).toUpperCase();
 
@@ -472,100 +472,8 @@ export function MainLayout() {
           </div>
 
           {/* Account menu */}
-          <div className="flex shrink-0 items-center gap-3">
-            {demoEnabled && (
-              <span className="hidden rounded-full bg-gold-soft px-3 py-1.5 text-[11px] font-medium text-gold-foreground sm:inline">
-                Demo rejimi
-              </span>
-            )}
-
-            <div ref={profileRef} className="relative">
-              <button
-                onClick={() => setProfileOpen((value) => !value)}
-                aria-expanded={profileOpen}
-                aria-label="Profil menyusi"
-                className="flex min-h-12 items-center gap-3 rounded-[14px] border bg-card px-2.5 py-1.5 transition-colors hover:bg-muted"
-              >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-primary">
-                  {initial}
-                </div>
-
-                <div className="hidden max-w-44 text-left md:block">
-                  <p className="truncate text-xs font-semibold">
-                    {user.fullName}
-                  </p>
-
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">
-                    {ROLE_LABELS[user.role]}
-                  </p>
-                </div>
-
-                <ChevronDown
-                  size={17}
-                  className={cn(
-                    "text-muted-foreground transition-transform",
-                    profileOpen && "rotate-180",
-                  )}
-                />
-              </button>
-
-              {profileOpen && (
-                <section className="absolute right-0 top-full z-50 mt-3 w-[270px] overflow-hidden rounded-2xl border bg-card shadow-[0_12px_40px_rgba(23,62,59,0.14)]">
-                  <div className="border-b p-4">
-                    <p className="font-semibold">{user.fullName}</p>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {ROLE_LABELS[user.role]}
-                    </p>
-                  </div>
-
-                  {demoEnabled && (
-                    <div className="border-b p-4">
-                      <label
-                        htmlFor="profile-demo-role"
-                        className="mb-2 block text-xs font-medium text-muted-foreground"
-                      >
-                        Demo foydalanuvchi roli
-                      </label>
-
-                      <OfficeSelect
-                        id="profile-demo-role"
-                        value={user.role}
-                        onChange={(event) => {
-                          switchRole(event.target.value as Role);
-                          setProfileOpen(false);
-                          setMobileOpen(false);
-                          navigate("/");
-                        }}
-                        className="min-h-11 w-full rounded-xl border bg-card px-3 text-sm"
-                      >
-                        {Object.values(ROLES).map((role) => (
-                          <option key={role} value={role}>
-                            {ROLE_LABELS[role]}
-                          </option>
-                        ))}
-                      </OfficeSelect>
-                    </div>
-                  )}
-
-                  <div className="p-2">
-                    <button
-                      onClick={() => {
-                        signOut();
-                        setProfileOpen(false);
-                        navigate("/login", { replace: true });
-                      }}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-[#f4e0e0]"
-                    >
-                      <LogOut size={18} />
-                      Tizimdan chiqish
-                    </button>
-                  </div>
-                </section>
-              )}
-            </div>
-          </div>
-        </header>
+          <ProfileDropdown />
+</header>
 
         <main key={`${user.id}-${location.pathname}`} className="office-main">
           <Outlet />
@@ -574,6 +482,8 @@ export function MainLayout() {
     </div>
   );
 }
+
+
 
 
 

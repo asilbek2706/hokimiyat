@@ -1,3 +1,16 @@
+import { useForm, useController } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  createTaskSchema,
+  type CreateTaskForm,
+} from "./schemas/create-task.schema";
+import { useQuery } from "@tanstack/react-query";
+import { demoEnabled } from "@/stores/auth/session.store";
+import { useTaskMutations } from "@/controllers/tasks/use-task-actions";
+import { directionsService } from "@/services/directions/directions.service";
+import { groupsService } from "@/services/groups/groups.service";
+import { mahallasService } from "@/services/mahallas/mahallas.service";
+import { usersService } from "@/services/users/users.service";
 import { OfficeSelect } from "../../shared/components/forms/office-select";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -10,13 +23,13 @@ import {
   FileText,
   Info,
 } from "lucide-react";
-import { directions } from "../../mocks/data";
+import { directions as demoDirections } from "../../mocks/data";
 import { useSessionStore } from "../auth/session.store";
 import { useTaskStore } from "./task.store";
 import {
-  executors,
-  groups,
-  mahallas,
+  executors as demoExecutors,
+  groups as demoGroups,
+  mahallas as demoMahallas,
   requirementLabels,
 } from "./task.constants";
 import type { DocumentRequirement } from "../../shared/types/domain";
@@ -27,7 +40,7 @@ interface CreateTaskDialogProps {
 }
 
 const fieldClass =
-  "min-h-12 w-full rounded-lg border border-input bg-card px-4 text-sm transition-colors hover:border-primary/40 focus:border-primary";
+  "min-h-12 w-full rounded-lg border border-input aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/10 bg-card px-4 text-sm transition-colors hover:border-primary/40 focus:border-primary";
 
 export function CreateTaskDialog({
   onClose,
@@ -38,16 +51,57 @@ export function CreateTaskDialog({
   const user = useSessionStore((state) => state.user);
   const createTask = useTaskStore((state) => state.createTask);
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [directionId, setDirectionId] = useState(
-    user?.directionId ?? "",
-  );
-  const [groupId, setGroupId] = useState("");
-  const [executorId, setExecutorId] = useState("");
-  const [dueAt, setDueAt] = useState("");
-  const [requirement, setRequirement] =
-    useState<DocumentRequirement>("DOCUMENT");
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CreateTaskForm>({
+    resolver: zodResolver(createTaskSchema),
+    mode: "onChange",
+    reValidateMode: "onChange",
+    defaultValues: {
+      title: "",
+      description: "",
+      directionId: user?.directionId ?? "",
+      groupId: "",
+      executorId: "",
+      dueAt: "",
+      requirement: "DOCUMENT",
+    },
+  });
+
+  const titleField = useController({ control, name: "title" }).field;
+  const descriptionField = useController({ control, name: "description" }).field;
+  const directionField = useController({ control, name: "directionId" }).field;
+  const groupField = useController({ control, name: "groupId" }).field;
+  const executorField = useController({ control, name: "executorId" }).field;
+  const deadlineField = useController({ control, name: "dueAt" }).field;
+  const requirementField = useController({ control, name: "requirement" }).field;
+
+  const { value: title, onChange: setTitle } = titleField;
+  const { value: description, onChange: setDescription } = descriptionField;
+  const { value: directionId, onChange: setDirectionId } = directionField;
+  const { value: groupId, onChange: setGroupId } = groupField;
+  const { value: executorId, onChange: setExecutorId } = executorField;
+  const { value: dueAt, onChange: setDueAt } = deadlineField;
+  const { value: requirement, onChange: setRequirement } = requirementField;
+
+  function fieldError(name: keyof CreateTaskForm) {
+    const message = errors[name]?.message;
+
+    if (!message) return null;
+
+    return (
+      <p
+        id={`error-${name}`}
+        role="alert"
+        className="mt-1.5 text-xs font-medium text-destructive"
+      >
+        {message}
+      </p>
+    );
+  }
+
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -66,15 +120,89 @@ export function CreateTaskDialog({
     };
   }, []);
 
+  const { createTask: createRemoteTask } = useTaskMutations();
+
+  const directionsQuery = useQuery({
+    queryKey: ["task-form", "directions"],
+    queryFn: ({ signal }) =>
+      directionsService.directionsList({ page_size: 100 }, signal),
+    enabled: !demoEnabled && Boolean(user),
+  });
+
+  const groupsQuery = useQuery({
+    queryKey: ["task-form", "groups"],
+    queryFn: ({ signal }) =>
+      groupsService.groupsList({ page_size: 100 }, signal),
+    enabled: !demoEnabled && Boolean(user),
+  });
+
+  const mahallasQuery = useQuery({
+    queryKey: ["task-form", "mahallas"],
+    queryFn: ({ signal }) =>
+      mahallasService.mahallasList({ page_size: 100 }, signal),
+    enabled: !demoEnabled && Boolean(user),
+  });
+
+  const executorsQuery = useQuery({
+    queryKey: ["task-form", "executors", directionId],
+    queryFn: ({ signal }) =>
+      usersService.usersList(
+        {
+          role: "EXECUTOR",
+          is_active: true,
+          direction: directionId,
+          page_size: 100,
+        },
+        signal,
+      ),
+    enabled: !demoEnabled && Boolean(user) && Boolean(directionId),
+  });
+
+  const directions = demoEnabled
+    ? demoDirections
+    : (directionsQuery.data?.results ?? []);
+
+  const groups = demoEnabled
+    ? demoGroups
+    : (groupsQuery.data?.results ?? []).map((item) => ({
+        id: item.id,
+        name: item.name,
+        directionId: item.direction ?? "",
+      }));
+
+  const mahallas = demoEnabled
+    ? demoMahallas
+    : (mahallasQuery.data?.results ?? []);
+
+  const executors = demoEnabled
+    ? demoExecutors
+    : (executorsQuery.data?.results ?? []).map((item) => ({
+        id: item.id,
+        name: item.full_name,
+        directionId: item.direction ?? "",
+        mahallaId: item.mahalla ?? undefined,
+      }));
+
+  const referenceQueries = [
+    directionsQuery,
+    groupsQuery,
+    mahallasQuery,
+    executorsQuery,
+  ];
+
+  const referenceLoading =
+    !demoEnabled && referenceQueries.some((query) => query.isFetching);
+
+  const referenceError =
+    !demoEnabled && referenceQueries.some((query) => query.isError);
+
   if (!user) return null;
 
-  const availableDirections = directions.filter((item) =>
-    user.role !== "DEPUTY" || item.id === user.directionId,
+  const availableDirections = directions.filter(
+    (item) => user.role !== "DEPUTY" || item.id === user.directionId,
   );
 
-  const selectedExecutor = executors.find(
-    (item) => item.id === executorId,
-  );
+  const selectedExecutor = executors.find((item) => item.id === executorId);
 
   const selectedMahalla = mahallas.find(
     (item) => item.id === selectedExecutor?.mahallaId,
@@ -90,23 +218,43 @@ export function CreateTaskDialog({
         onClose();
       }}
     >
-      <form
+      <form noValidate
         className="flex max-h-[inherit] flex-col overflow-hidden"
-        onSubmit={(event) => {
-          event.preventDefault();
+        onSubmit={handleSubmit(async () => {
           setError("");
 
           try {
-            const taskId = createTask({
-              title,
-              description,
-              directionId,
-              groupId,
-              executorId,
-              mahallaId: selectedExecutor?.mahallaId,
-              dueAt: new Date(`${dueAt}:00+05:00`).toISOString(),
-              requirement,
-            }, user);
+            if (!demoEnabled) {
+              if (createRemoteTask.isPending) return;
+
+              const task = await createRemoteTask.mutateAsync({
+                title: title.trim(),
+                description: description.trim(),
+                direction: directionId,
+                executor: executorId,
+                group: groupId || null,
+                mahalla: selectedExecutor?.mahallaId || null,
+                due_at: new Date(`${dueAt}:00+05:00`).toISOString(),
+                requirement,
+              });
+
+              onCreated(task.id);
+              return;
+            }
+
+            const taskId = createTask(
+              {
+                title,
+                description,
+                directionId,
+                groupId,
+                executorId,
+                mahallaId: selectedExecutor?.mahallaId,
+                dueAt: new Date(`${dueAt}:00+05:00`).toISOString(),
+                requirement,
+              },
+              user,
+            );
 
             onCreated(taskId);
           } catch (exception) {
@@ -116,12 +264,10 @@ export function CreateTaskDialog({
                 : "Topshiriq yaratilmadi.",
             );
           }
-        }}
+        })}
       >
-
         {/* Modal header */}
         <header className="flex shrink-0 items-center gap-4 border-b px-5 py-5 md:px-7">
-
           <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
             <FilePlus2 size={25} strokeWidth={1.7} />
           </div>
@@ -151,13 +297,9 @@ export function CreateTaskDialog({
 
         {/* Scrollable content */}
         <div className="min-h-0 overflow-y-auto">
-
           <div className="grid gap-6 p-5 md:p-7 lg:grid-cols-[minmax(0,1fr)_250px]">
-
             <div className="space-y-6">
-
               <section className="space-y-4">
-
                 <h3 className="text-sm font-semibold text-foreground">
                   Topshiriq ma'lumotlari
                 </h3>
@@ -173,6 +315,9 @@ export function CreateTaskDialog({
 
                   <input
                     id="new-task-title"
+                      onBlur={titleField.onBlur}
+                      aria-invalid={Boolean(errors.title)}
+                      aria-describedby={errors.title ? "error-title" : undefined}
                     autoFocus
                     required
                     maxLength={200}
@@ -181,6 +326,7 @@ export function CreateTaskDialog({
                     placeholder="Topshiriqning qisqacha nomi"
                     className={fieldClass}
                   />
+                    {fieldError("title")}
 
                   <div className="mt-1 flex justify-end text-xs text-muted-foreground">
                     {title.length}/200
@@ -198,25 +344,26 @@ export function CreateTaskDialog({
 
                   <textarea
                     id="new-task-description"
+                      onBlur={descriptionField.onBlur}
+                      aria-invalid={Boolean(errors.description)}
+                      aria-describedby={errors.description ? "error-description" : undefined}
                     rows={4}
                     required
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     placeholder="Bajarilishi lozim bo'lgan ishni batafsil yozing..."
-                    className="w-full resize-y rounded-lg border border-input bg-card p-4 text-sm leading-6"
+                    className="w-full resize-y rounded-lg border border-input aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/10 bg-card p-4 text-sm leading-6"
                   />
+                    {fieldError("description")}
                 </div>
-
               </section>
 
               <section className="border-t pt-6">
-
                 <h3 className="mb-4 text-sm font-semibold">
                   Ijro parametrlari
                 </h3>
 
                 <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-
                   <div>
                     <label
                       htmlFor="new-task-direction"
@@ -228,6 +375,8 @@ export function CreateTaskDialog({
                     <OfficeSelect
                       required
                       id="new-task-direction"
+                      aria-invalid={Boolean(errors.directionId)}
+                      aria-describedby={errors.directionId ? "error-directionId" : undefined}
                       value={directionId}
                       onChange={(event) => {
                         setDirectionId(event.target.value);
@@ -244,6 +393,7 @@ export function CreateTaskDialog({
                         </option>
                       ))}
                     </OfficeSelect>
+                    {fieldError("directionId")}
                   </div>
 
                   <div>
@@ -251,12 +401,13 @@ export function CreateTaskDialog({
                       htmlFor="new-task-group"
                       className="mb-2 block text-sm font-medium"
                     >
-                      Telegram guruhi *
+                      Telegram guruhi
                     </label>
 
                     <OfficeSelect
                       id="new-task-group"
-                      required
+                      aria-invalid={Boolean(errors.groupId)}
+                      aria-describedby={errors.groupId ? "error-groupId" : undefined}
                       disabled={!directionId}
                       value={groupId}
                       onChange={(event) => setGroupId(event.target.value)}
@@ -265,15 +416,14 @@ export function CreateTaskDialog({
                       <option value="">Tanlang</option>
 
                       {groups
-                        .filter((group) =>
-                          group.directionId === directionId,
-                        )
+                        .filter((group) => group.directionId === directionId)
                         .map((group) => (
                           <option key={group.id} value={group.id}>
                             {group.name}
                           </option>
                         ))}
                     </OfficeSelect>
+                    {fieldError("groupId")}
                   </div>
 
                   <div>
@@ -286,6 +436,8 @@ export function CreateTaskDialog({
 
                     <OfficeSelect
                       id="new-task-executor"
+                      aria-invalid={Boolean(errors.executorId)}
+                      aria-describedby={errors.executorId ? "error-executorId" : undefined}
                       required
                       disabled={!directionId}
                       value={executorId}
@@ -295,15 +447,14 @@ export function CreateTaskDialog({
                       <option value="">Ijrochini tanlang</option>
 
                       {executors
-                        .filter((item) =>
-                          item.directionId === directionId,
-                        )
+                        .filter((item) => item.directionId === directionId)
                         .map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.name}
                           </option>
                         ))}
                     </OfficeSelect>
+                    {fieldError("executorId")}
                   </div>
 
                   <div>
@@ -333,12 +484,16 @@ export function CreateTaskDialog({
 
                     <input
                       id="new-task-deadline"
+                      onBlur={deadlineField.onBlur}
+                      aria-invalid={Boolean(errors.dueAt)}
+                      aria-describedby={errors.dueAt ? "error-dueAt" : undefined}
                       required
                       type="datetime-local"
                       value={dueAt}
                       onChange={(event) => setDueAt(event.target.value)}
                       className={fieldClass}
                     />
+                    {fieldError("dueAt")}
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       Toshkent vaqti
@@ -355,6 +510,8 @@ export function CreateTaskDialog({
 
                     <OfficeSelect
                       id="new-task-requirement"
+                      aria-invalid={Boolean(errors.requirement)}
+                      aria-describedby={errors.requirement ? "error-requirement" : undefined}
                       value={requirement}
                       onChange={(event) =>
                         setRequirement(
@@ -371,10 +528,22 @@ export function CreateTaskDialog({
                         ),
                       )}
                     </OfficeSelect>
+                    {fieldError("requirement")}
                   </div>
-
                 </div>
               </section>
+
+              {referenceLoading && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Ma'lumotlar yuklanmoqda...
+                </p>
+              )}
+
+              {referenceError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Ma'lumotlarni serverdan yuklab bo'lmadi.
+                </p>
+              )}
 
               {error && (
                 <div
@@ -384,18 +553,14 @@ export function CreateTaskDialog({
                   {error}
                 </div>
               )}
-
             </div>
 
             {/* Contextual side panel */}
             <aside className="h-fit space-y-4">
-
               <div className="rounded-xl bg-muted p-5">
-
                 <h3 className="font-semibold">Ijro jarayoni</h3>
 
                 <div className="mt-6 space-y-5">
-
                   {[
                     {
                       label: "Qabul qilish",
@@ -417,30 +582,27 @@ export function CreateTaskDialog({
                     },
                     {
                       label: "Yakuniy imzo",
-                      detail: "Davlat aka",
+                      detail: "Yakuniy imzochi",
                       icon: ShieldCheck,
                       color: "bg-[#e8e3f0] text-[#796095]",
                     },
                   ].map(({ label, detail, icon: Icon, color }) => (
                     <div key={label} className="flex items-center gap-3">
-
-                      <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${color}`}>
+                      <div
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${color}`}
+                      >
                         <Icon size={19} strokeWidth={1.8} />
                       </div>
 
                       <div>
-                        <p className="text-xs font-semibold">
-                          {label}
-                        </p>
+                        <p className="text-xs font-semibold">{label}</p>
 
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {detail}
                         </p>
                       </div>
-
                     </div>
                   ))}
-
                 </div>
               </div>
 
@@ -448,39 +610,32 @@ export function CreateTaskDialog({
                 <Info size={18} className="mt-0.5 shrink-0 text-primary" />
 
                 <p className="text-xs leading-5 text-[#365e50]">
-                  Topshiriq faqat ikki imzo qo'yilgandan keyin
-                  bajarilgan deb hisoblanadi.
+                  Topshiriq faqat ikki imzo qo'yilgandan keyin bajarilgan deb
+                  hisoblanadi.
                 </p>
               </div>
 
               {user.role === "MAYOR" && (
                 <div className="rounded-xl border border-[#ddd5e9] bg-[#eae7f3] p-4">
-
                   <p className="text-xs font-semibold text-[#685583]">
                     Hokim topshirig'i
                   </p>
 
                   <p className="mt-2 text-xs leading-5 text-[#796b8b]">
-                    Ushbu topshiriq ustuvor bo'lib,
-                    ro'yxatlarda birinchi ko'rsatiladi.
+                    Ushbu topshiriq ustuvor bo'lib, ro'yxatlarda birinchi
+                    ko'rsatiladi.
                   </p>
                 </div>
               )}
-
             </aside>
-
           </div>
         </div>
 
         {/* Sticky footer */}
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-card px-5 py-4 md:px-7">
-
-          <p className="text-xs text-muted-foreground">
-            * Majburiy maydonlar
-          </p>
+          <p className="text-xs text-muted-foreground">* Majburiy maydonlar</p>
 
           <div className="ml-auto flex gap-3">
-
             <button
               type="button"
               onClick={onClose}
@@ -491,17 +646,19 @@ export function CreateTaskDialog({
 
             <button
               type="submit"
+              disabled={
+                createRemoteTask.isPending || referenceLoading || referenceError
+              }
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
             >
               <Send size={17} />
-              Topshiriq berish
+              {createRemoteTask.isPending
+                ? "Yuborilmoqda..."
+                : "Topshiriq berish"}
             </button>
-
           </div>
         </footer>
-
       </form>
     </dialog>
   );
 }
-
