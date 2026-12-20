@@ -89,50 +89,10 @@ function addHistory(
   }));
 }
 
-function seedRequests(): ExtensionRequest[] {
-  const tasks = useTaskStore.getState().tasks.filter(
-    (task) =>
-      ["IN_PROGRESS", "RETURNED"].includes(task.status),
-  );
-
-  return tasks.slice(0, 2).map((task, index) => ({
-    id: crypto.randomUUID(),
-    taskId: task.id,
-    requestedBy: "Mas'ul ijrochi",
-    requestedById: task.executorId,
-    createdAt: new Date(
-      Date.now() - (index + 2) * 3600000,
-    ).toISOString(),
-
-    originalDueAt: task.dueAt,
-
-    requestedDueAt: new Date(
-      Math.max(Date.parse(task.dueAt), Date.now()) +
-        (index + 2) * 86400000,
-    ).toISOString(),
-
-    reason: index === 0
-      ? "Tegishli tashkilotlardan qo'shimcha ma'lumot olinishi kutilmoqda."
-      : "Hududiy o'rganish natijalarini umumlashtirish uchun qo'shimcha vaqt zarur.",
-
-    status: index === 0
-      ? "DEPUTY_REVIEW"
-      : "FINAL_REVIEW",
-
-    ...(index === 1
-      ? {
-          deputyName: "Yo'nalish rahbari",
-          deputyOpinion:
-            "Sabab asosli. Muddatni uzaytirishni tavsiya qilaman.",
-          deputyAt: new Date(Date.now() - 3600000).toISOString(),
-        }
-      : {}),
-  }));
-}
 
 export const useExtensionStore = create<ExtensionStore>(
   (set, get) => ({
-    requests: seedRequests(),
+    requests: [],
 
     createRequest(taskId, user, date, reason) {
       const task = getTask(taskId, user);
@@ -328,3 +288,4 @@ export const useExtensionStore = create<ExtensionStore>(
     },
   }),
 );
+
