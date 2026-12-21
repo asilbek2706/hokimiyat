@@ -98,6 +98,10 @@ const DashboardPage = lazy(() =>
   })),
 );
 
+const MiniAppRoutes = lazy(
+  () => import("./mini-app/router/mini-app-routes"),
+);
+
 function App() {
   return (
     <OfficeTooltipProvider>
@@ -116,6 +120,10 @@ function App() {
           }
         >
           <Routes>
+            <Route
+              path="/mini-app/*"
+              element={<MiniAppRoutes />}
+            />
             <Route element={<GuestRoute />}>
               <Route path="/login" element={<LoginPage />} />
             </Route>
