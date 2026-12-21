@@ -42,7 +42,7 @@ function UserForm({
   const directions = useDirectionsOptions();
   const mahallas = useMahallasOptions();
 
-  const { createUser, updateUser } = useUserMutations();
+  const { createUser, replaceUser: updateUser } = useUserMutations();
 
   const [form, setForm] = useState({
     full_name: record?.full_name ?? "",
@@ -109,7 +109,7 @@ function UserForm({
       if (record) {
         await updateUser.mutateAsync({
           id: record.id,
-          payload,
+          payload: { ...payload, username: form.username.trim() },
         });
 
         onSaved("Xodim ma'lumotlari yangilandi.");

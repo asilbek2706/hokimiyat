@@ -25,7 +25,10 @@ import { ConnectedDelegationsPage } from "@/features/delegations/connected-deleg
 
 import type { ManagedEmployee } from "../administration/types/administration.types";
 
-import { EmployeeDialog } from "./employee-dialog";
+import { ConnectedUserDialog } from "./components/connected-user-dialog";
+import { SetPasswordDialog } from "./components/set-password-dialog";
+import { EmployeeStatusDialog } from "./components/employee-status-dialog";
+import { KeyRound, UserRoundX, Power } from "lucide-react";
 import { CreateDelegationDialog } from "@/features/delegations/components/create-delegation-dialog";
 
 import { ROLE_LABELS } from "../../shared/constants/permissions";
@@ -75,6 +78,22 @@ export function UsersPage() {
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(false);
+
+  const [passwordTarget, setPasswordTarget] =
+    useState<ManagedEmployee | null>(null);
+
+  const [statusTarget, setStatusTarget] =
+    useState<ManagedEmployee | null>(null);
+
+  const [successMessage, setSuccessMessage] = useState("");
+
+  function handleSaved(message: string) {
+    setDialog(false);
+    setSelected(undefined);
+    setPasswordTarget(null);
+    setStatusTarget(null);
+    setSuccessMessage(message);
+  }
 
   const [profile, setProfile] =
     useState<ManagedEmployee | null>(null);
@@ -173,6 +192,23 @@ export function UsersPage() {
 
   return (
     <section className="space-y-5">
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-[#c4dfd1] bg-[#e8f3eb] px-5 py-4 text-sm font-medium text-[#24654d]"
+        >
+          {successMessage}
+
+          <button
+            type="button"
+            onClick={() => setSuccessMessage("")}
+            className="text-xs font-semibold"
+          >
+            Yopish
+          </button>
+        </div>
+      )}
+
       <PageHeader
         title={mayor ? "Xodimlar faoliyati" : "Foydalanuvchilar"}
         description={
@@ -447,18 +483,57 @@ export function UsersPage() {
 
                         {admin && (
                           <td className="px-5 py-4">
-                            <OfficeTooltip label="Tahrirlash">
-                              <button
-                                aria-label="Xodimni tahrirlash"
-                                onClick={() => {
-                                  setSelected(employee);
-                                  setDialog(true);
-                                }}
-                                className="flex size-11 items-center justify-center rounded-[14px] border text-primary transition-colors hover:bg-accent"
-                              >
-                                <Pencil size={17} />
-                              </button>
-                            </OfficeTooltip>
+                            <div className="flex items-center gap-2">
+                              <OfficeTooltip label="Tahrirlash">
+                                <button
+                                  type="button"
+                                  aria-label="Xodimni tahrirlash"
+                                  onClick={() => {
+                                    setSelected(employee);
+                                    setDialog(true);
+                                  }}
+                                  className="flex size-10 items-center justify-center rounded-xl border text-primary transition hover:bg-accent"
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                              </OfficeTooltip>
+
+                              <OfficeTooltip label="Parol o'rnatish">
+                                <button
+                                  type="button"
+                                  aria-label="Parol o'rnatish"
+                                  onClick={() => setPasswordTarget(employee)}
+                                  className="flex size-10 items-center justify-center rounded-xl border text-[#977338] transition hover:bg-[#f5ecd7]"
+                                >
+                                  <KeyRound size={17} />
+                                </button>
+                              </OfficeTooltip>
+
+                              {employee.id !== user.id && (
+                                <OfficeTooltip
+                                  label={employee.active
+                                    ? "Faolsizlantirish"
+                                    : "Faollashtirish"}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-label={employee.active
+                                      ? "Faolsizlantirish"
+                                      : "Faollashtirish"}
+                                    onClick={() => setStatusTarget(employee)}
+                                    className={`flex size-10 items-center justify-center rounded-xl border transition ${
+                                      employee.active
+                                        ? "text-destructive hover:bg-red-50"
+                                        : "text-primary hover:bg-accent"
+                                    }`}
+                                  >
+                                    {employee.active
+                                      ? <UserRoundX size={17} />
+                                      : <Power size={17} />}
+                                  </button>
+                                </OfficeTooltip>
+                              )}
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -491,13 +566,33 @@ export function UsersPage() {
       )}
 
       {dialog && admin && (
-        <EmployeeDialog
-          employee={selected}
-          onClose={() => { setDialog(false); void directory.refetch(); }}
+        <ConnectedUserDialog
+          userId={selected?.id}
+          onClose={() => {
+            setDialog(false);
+            setSelected(undefined);
+          }}
+          onSaved={handleSaved}
         />
       )}
 
-      {delegation && admin && (
+      {passwordTarget && admin && (
+        <SetPasswordDialog
+          userId={passwordTarget.id}
+          fullName={passwordTarget.fullName}
+          onClose={() => setPasswordTarget(null)}
+          onSaved={handleSaved}
+        />
+      )}
+
+      {statusTarget && admin && (
+        <EmployeeStatusDialog
+          employee={statusTarget}
+          onClose={() => setStatusTarget(null)}
+          onSaved={handleSaved}
+        />
+      )}
+{delegation && admin && (
         <CreateDelegationDialog onSaved={() => setDelegation(false)}
           onClose={() => setDelegation(false)}
         />
