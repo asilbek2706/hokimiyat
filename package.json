@@ -9,7 +9,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "docker": "node -e \"const fs=require('node:fs');const args=['compose',...(fs.existsSync('.env.local')?['--env-file','.env.local']:[]),'up','-d','--build'];require('node:child_process').execFileSync('docker',args,{stdio:'inherit'})\"",
+    "docker:down": "docker compose down",
+    "docker:restart": "docker compose restart",
+    "docker:logs": "docker compose logs -f frontend",
+    "docker:status": "docker compose ps",
+    "docker:build": "docker compose build"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.24",
