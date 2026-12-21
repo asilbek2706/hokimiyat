@@ -45,10 +45,10 @@ export function useOrganizationSave(
       ? organizationService.update(module, id, form)
       : organizationService.save(module, form, id),
 
-    onSuccess: async () => {
+    onSuccess: () => {
       const keys = ["directions", "mahallas", "groups", "users", "audit", "tasks", "dashboard"];
 
-      await Promise.all(
+      void Promise.all(
         keys.map((key) =>
           queryClient.invalidateQueries({
             queryKey: [key],
@@ -104,34 +104,67 @@ export function useOrganizationActions(
 ) {
   const client = useQueryClient();
 
-  const invalidate = async () => {
-    await Promise.all(
-      [
-        "directions",
-        "mahallas",
-        "groups",
-        "users",
-        "tasks",
-        "dashboard",
-        "audit",
-      ].map((key) =>
-        client.invalidateQueries({ queryKey: [key] })
-      )
+  function invalidate(deletedId?: string) {
+    const keys = [
+      "directions",
+      "mahallas",
+      "groups",
+      "users",
+      "tasks",
+      "dashboard",
+      "audit",
+    ];
+
+    void Promise.all(
+      keys.map((key) =>
+        client.invalidateQueries({
+          queryKey: [key],
+          predicate: (query) => {
+            const [resource, type, id] = query.queryKey;
+
+            if (
+              deletedId &&
+              resource === module &&
+              type === "detail" &&
+              id === deletedId
+            ) {
+              return false;
+            }
+
+            return true;
+          },
+        }),
+      ),
     );
-  };
+  }
 
   const remove = useMutation({
     mutationFn: (id: string) =>
       organizationService.remove(module, id),
-    onSuccess: invalidate,
+
+    onSuccess: (_, id) => {
+      client.removeQueries({
+        queryKey: [module, "detail", id],
+        exact: true,
+      });
+
+      invalidate(id);
+    },
   });
 
   const changeStatus = useMutation({
-    mutationFn: ({ id, active }: {
+    mutationFn: ({
+      id,
+      active,
+    }: {
       id: string;
       active: boolean;
-    }) => organizationService.patch(module, id, active),
-    onSuccess: invalidate,
+    }) =>
+      organizationService.patch(module, id, active),
+
+    onSuccess: () => {
+      invalidate();
+    },
   });
 
   return { remove, changeStatus };
