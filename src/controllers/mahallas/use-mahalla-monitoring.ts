@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { mahallasService } from "@/services/mahallas/mahallas.service";
 import { tasksService } from "@/services/tasks/tasks.service";
 
-export function useMahallaMonitoring(month: string) {
+export function useMahallaMonitoring() {
   const mahallas = useQuery({
     queryKey: ["mahallas", "monitoring"],
     queryFn: async ({ signal }) => {
@@ -33,7 +33,7 @@ export function useMahallaMonitoring(month: string) {
   });
 
   const tasks = useQuery({
-    queryKey: ["tasks", "mahalla-monitoring", month],
+    queryKey: ["tasks", "mahalla-monitoring"],
     queryFn: async ({ signal }) => {
       const first = await tasksService.tasksList({
         page: 1,
