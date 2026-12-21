@@ -1,13 +1,10 @@
+import { OfficeCombobox } from "@/shared/components/forms/office-combobox";
+import { createOrganizationSchema } from "../schemas/organization.schema";
+import { FieldError } from "@/shared/components/forms/field-error";
+
 import { useEffect, useState, type FormEvent } from "react";
 
-import {
-  Building2,
-  MapPin,
-  Send,
-  Save,
-  LoaderCircle,
-  AlertTriangle,
-} from "lucide-react";
+import { Save, LoaderCircle, AlertTriangle, Trash2 } from "lucide-react";
 
 import { OfficeDialog } from "@/shared/components/overlays/office-dialog";
 import { OfficeInput } from "@/shared/components/forms/office-input";
@@ -44,21 +41,18 @@ interface Props {
 const configuration = {
   directions: {
     title: "Yo'nalish",
-    icon: Building2,
     description: "Faoliyat yo'nalishi va mas'ul o'rinbosar",
     placeholder: "Masalan, Moliya va iqtisodiyot",
   },
 
   mahallas: {
     title: "Mahalla",
-    icon: MapPin,
     description: "Mahalla ma'lumotlari va mas'ul xodim",
     placeholder: "Masalan, Navbahor",
   },
 
   groups: {
     title: "Telegram guruhi",
-    icon: Send,
     description: "Telegram guruhi va tashkiliy biriktirish",
     placeholder: "Masalan, Navbahor ijro nazorati",
   },
@@ -67,14 +61,8 @@ const configuration = {
 const selectClass =
   "mt-2 min-h-12 w-full rounded-2xl border bg-card px-4 text-sm";
 
-function OrganizationEditor({
-  module,
-  record,
-  onClose,
-  onSaved,
-}: Props) {
+function OrganizationEditor({ module, record, onClose, onSaved }: Props) {
   const config = configuration[module];
-  const Icon = config.icon;
 
   const isGroup = module === "groups";
   const isMahalla = module === "mahallas";
@@ -82,9 +70,14 @@ function OrganizationEditor({
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [validation, setValidation] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  type ValidationField = "name" | "code" | "telegram_id" | "confirmed";
+
+  const [touched, setTouched] = useState<
+    Partial<Record<ValidationField, boolean>>
+  >({});
   const [confirmed, setConfirmed] = useState(false);
-  const [partial, setPartial] = useState(false);
 
   const [form, setForm] = useState<OrganizationForm>({
     name: record?.name ?? "",
@@ -121,10 +114,7 @@ function OrganizationEditor({
   const { remove, changeStatus } = useOrganizationActions(module);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const busy =
-    save.isPending ||
-    remove.isPending ||
-    changeStatus.isPending;
+  const busy = save.isPending || remove.isPending || changeStatus.isPending;
 
   async function deleteRecord() {
     if (!record || !confirmDelete || busy) return;
@@ -140,9 +130,7 @@ function OrganizationEditor({
   async function toggleStatus() {
     if (!record || busy || isDirection) return;
 
-    const active = isMahalla
-      ? !record.active
-      : record.status !== "ACTIVE";
+    const active = isMahalla ? !record.active : record.status !== "ACTIVE";
 
     try {
       await changeStatus.mutateAsync({
@@ -158,6 +146,38 @@ function OrganizationEditor({
 
   const managerChanged =
     isMahalla && Boolean(form.manager) && form.manager !== record?.manager;
+
+  const schema = createOrganizationSchema(module, managerChanged);
+
+  const result = schema.safeParse({
+    name: form.name,
+    code: form.code,
+    telegram_id: form.telegram_id,
+    confirmed,
+  });
+
+  const errors: Partial<Record<ValidationField, string>> = {};
+
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const key = issue.path[0] as ValidationField;
+
+      if (!errors[key]) {
+        errors[key] = issue.message;
+      }
+    }
+  }
+
+  function fieldError(key: ValidationField) {
+    return submitted || touched[key] ? errors[key] : undefined;
+  }
+
+  function touch(key: ValidationField) {
+    setTouched((previous) => ({
+      ...previous,
+      [key]: true,
+    }));
+  }
 
   const staffOptions = [...(staff.data ?? [])];
 
@@ -179,8 +199,6 @@ function OrganizationEditor({
       ...current,
       [key]: value,
     }));
-
-    setValidation("");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -188,32 +206,35 @@ function OrganizationEditor({
 
     if (busy) return;
 
-    if (!form.name.trim()) {
-      setValidation("Nomini kiriting.");
-      return;
-    }
+    setSubmitted(true);
 
-    if (isDirection && !/^[-a-zA-Z0-9_]+$/.test(form.code.trim())) {
-      setValidation(
-        "Kod faqat lotin harflari, raqam, tire va pastki chiziqdan iborat bo'lishi kerak.",
-      );
-      return;
-    }
+    if (!result.success) {
+      const first = result.error.issues[0]?.path[0];
 
-    if (isGroup && !form.telegram_id.trim()) {
-      setValidation("Telegram guruh ID sini kiriting.");
-      return;
-    }
+      if (typeof first === "string") {
+        requestAnimationFrame(() => {
+          const wrapper = document.getElementById(
+            `organization-field-${first}`,
+          );
 
-    if (managerChanged && !confirmed) {
-      setValidation("Mas'ul xodimni biriktirishni tasdiqlang.");
+          wrapper?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+
+          wrapper?.querySelector("input")?.focus({
+            preventScroll: true,
+          });
+        });
+      }
+
       return;
     }
 
     try {
       await save.mutateAsync({
         id: record?.id,
-        partial,
+        partial: Boolean(record) && isDirection,
         form: {
           ...form,
           name: form.name.trim(),
@@ -228,6 +249,83 @@ function OrganizationEditor({
     } catch {
       // Server xatolari ApiValidationAlert orqali chiqadi.
     }
+  }
+
+  if (confirmDelete && record) {
+    const entityName = isDirection
+      ? "Yo'nalish"
+      : isMahalla
+        ? "Mahalla"
+        : "Telegram guruhi";
+
+    function cancelDelete() {
+      if (busy) return;
+      remove.reset();
+      setConfirmDelete(false);
+    }
+
+    return (
+      <OfficeDialog
+        key="delete-confirmation"
+        title={`${entityName}ni o'chirish`}
+        onClose={cancelDelete}
+        footer={
+          <div className="flex w-full items-center justify-end gap-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={cancelDelete}
+              className="min-h-11 rounded-2xl border border-[#dce3de] bg-card px-5 text-sm font-medium text-[#304943] transition hover:bg-[#edf2ee] disabled:opacity-50"
+            >
+              Bekor qilish
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void deleteRecord()}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#b84242] px-5 text-sm font-semibold text-white transition hover:bg-[#a33737] disabled:opacity-50"
+            >
+              {remove.isPending ? (
+                <LoaderCircle size={18} className="animate-spin" />
+              ) : (
+                <Trash2 size={18} />
+              )}
+
+              {remove.isPending ? "O'chirilmoqda..." : "O'chirish"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div className="flex items-center gap-4 rounded-[20px] border border-[#e1e7e2] bg-[#f1f4ef] p-4">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#e1eae5] text-[#176b5f]">
+              <Trash2 size={23} strokeWidth={1.7} />
+            </div>
+
+            <div className="min-w-0">
+              <p className="break-words text-base font-semibold text-[#173e3b]">
+                {record.name}
+              </p>
+
+              <p className="mt-1 text-xs text-muted-foreground">{entityName}</p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-[15px] font-medium text-[#243e36]">
+              Ushbu yozuvni o'chirmoqchimisiz?
+            </p>
+
+            <p className="text-sm leading-6 text-muted-foreground">
+              O'chirilgan ma'lumotni qayta tiklab bo'lmaydi.
+            </p>
+          </div>
+
+          <ApiValidationAlert error={remove.error} />
+        </div>
+      </OfficeDialog>
+    );
   }
 
   return (
@@ -276,92 +374,154 @@ function OrganizationEditor({
         </>
       }
     >
-      <form id="organization-form" onSubmit={submit} className="space-y-5">
-        <div className="flex items-center gap-4 border-b pb-5">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-[#173e3b] text-[#d4b574]">
-            <Icon size={25} strokeWidth={1.8} />
-          </div>
-
-          <div className="min-w-0">
-            <p className="truncate text-lg font-semibold text-[#173e3b]">
-              {form.name || config.title}
-            </p>
-
-            <p className="mt-1 text-xs text-muted-foreground">
-              {record
-                ? "Mavjud ma'lumotlarni yangilash"
-                : "Yangi ma'lumot kiritish"}
-            </p>
-          </div>
-        </div>
-
-        <OfficeInput
-          label="Nomi"
-          required
-          maxLength={255}
-          disabled={busy}
-          placeholder={config.placeholder}
-          value={form.name}
-          onChange={(event) => change("name", event.target.value)}
-        />
-
-        {isDirection && (
-          <OfficeInput
-            label="Yo'nalish kodi"
-            placeholder="Masalan, FINANCE"
-            required
-            maxLength={50}
-            disabled={busy}
-            value={form.code}
-            onChange={(event) => change("code", event.target.value)}
-          />
-        )}
-
-        {!isGroup && (
-          <div className="space-y-4 rounded-[20px] border bg-[#f1f4ef] p-4">
+      <form
+        id="organization-form"
+        noValidate
+        onSubmit={submit}
+        className="space-y-4"
+      >
+        <div
+          className={
+            isDirection
+              ? "grid grid-cols-1 items-start gap-4 sm:grid-cols-[1.4fr_1fr]"
+              : "grid grid-cols-1"
+          }
+        >
+          <div
+            id="organization-field-name"
+            onBlur={() => touch("name")}
+            className={
+              fieldError("name")
+                ? "[&_input]:border-[#d97777]! [&_input]:bg-[#fff8f7]! [&_input]:ring-[#c64c4c]/10!"
+                : undefined
+            }
+          >
             <OfficeInput
-              label="Xodimni qidirish"
-              type="search"
-              placeholder="Ism yoki familiya..."
-              value={search}
+              label="Nomi"
+              required
+              maxLength={255}
               disabled={busy}
-              onChange={(event) => setSearch(event.target.value)}
+              placeholder={config.placeholder}
+              value={form.name}
+              aria-invalid={Boolean(fieldError("name"))}
+              aria-describedby={
+                fieldError("name") ? "organization-error-name" : undefined
+              }
+              onChange={(event) => change("name", event.target.value)}
             />
 
-            <label className="block text-sm font-medium">
-              {isDirection
-                ? "Mas'ul hokim o'rinbosari"
-                : "Mahalla mas'ul xodimi"}
+            <FieldError
+              id="organization-error-name"
+              message={fieldError("name")}
+            />
+          </div>
 
-              <OfficeSelect
-                className={selectClass}
-                value={isDirection ? form.deputy : form.manager}
-                disabled={busy || staff.isFetching}
-                onChange={(event) => {
-                  const id = event.target.value;
+          {isDirection && (
+            <div
+              id="organization-field-code"
+              onBlur={() => touch("code")}
+              className={
+                fieldError("code")
+                  ? "[&_input]:border-[#d97777]! [&_input]:bg-[#fff8f7]! [&_input]:ring-[#c64c4c]/10!"
+                  : undefined
+              }
+            >
+              <OfficeInput
+                label="Yo'nalish kodi"
+                placeholder="Masalan, FINANCE"
+                required
+                maxLength={50}
+                disabled={busy}
+                value={form.code}
+                aria-invalid={Boolean(fieldError("code"))}
+                aria-describedby={
+                  fieldError("code") ? "organization-error-code" : undefined
+                }
+                onChange={(event) => change("code", event.target.value)}
+              />
 
-                  change(isDirection ? "deputy" : "manager", id);
+              <FieldError
+                id="organization-error-code"
+                message={fieldError("code")}
+              />
+            </div>
+          )}
+        </div>
+
+        {!isGroup && (
+          <div className="space-y-3 rounded-[18px] border border-[#dce5df] bg-[#f2f5f1] p-4">
+            {isMahalla ? (
+              <OfficeCombobox
+                label="Mahalla mas'ul xodimi"
+                placeholder="Xodimni tanlang"
+                value={form.manager}
+                selectedLabel={selectedPerson.name}
+                options={staffOptions}
+                search={search}
+                loading={staff.isFetching || search.trim() !== debouncedSearch}
+                error={staff.isError}
+                disabled={busy}
+                onSearchChange={setSearch}
+                onChange={(option) => {
+                  change("manager", option.id);
 
                   setSelectedPerson({
-                    id,
-                    name:
-                      staffOptions.find((item) => item.id === id)?.name ?? "",
+                    id: option.id,
+                    name: option.id ? option.name : "",
                   });
 
                   setConfirmed(false);
                 }}
-              >
-                <option value="">
-                  {staff.isFetching ? "Yuklanmoqda..." : "Biriktirilmagan"}
-                </option>
+              />
+            ) : (
+              <>
+                <OfficeInput
+                  label="Mas'ul xodimni qidirish"
+                  type="search"
+                  autoComplete="off"
+                  placeholder="Ism yoki familiya..."
+                  value={search}
+                  disabled={busy}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
 
-                {staffOptions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </OfficeSelect>
-            </label>
+                <label className="block text-sm font-medium">
+                  {isDirection
+                    ? "Mas'ul hokim o'rinbosari"
+                    : "Mahalla mas'ul xodimi"}
+
+                  <OfficeSelect
+                    className={selectClass}
+                    value={isDirection ? form.deputy : form.manager}
+                    disabled={busy || staff.isFetching}
+                    onChange={(event) => {
+                      const id = event.target.value;
+
+                      change(isDirection ? "deputy" : "manager", id);
+
+                      setSelectedPerson({
+                        id,
+                        name:
+                          staffOptions.find((item) => item.id === id)?.name ??
+                          "",
+                      });
+
+                      setConfirmed(false);
+                    }}
+                  >
+                    <option value="">
+                      {staff.isFetching ? "Yuklanmoqda..." : "Biriktirilmagan"}
+                    </option>
+
+                    {staffOptions.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </OfficeSelect>
+                </label>
+              </>
+            )}
 
             <ApiValidationAlert error={staff.error} />
 
@@ -376,15 +536,25 @@ function OrganizationEditor({
                   </p>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-3 font-medium">
+                <label
+                  id="organization-field-confirmed"
+                  className="flex cursor-pointer items-center gap-3 font-medium"
+                >
                   <input
                     type="checkbox"
                     className="size-4 accent-[#176b5f]"
                     checked={confirmed}
+                    aria-invalid={Boolean(fieldError("confirmed"))}
+                    aria-describedby="organization-error-confirmed"
                     onChange={(event) => setConfirmed(event.target.checked)}
                   />
                   Biriktirishni tasdiqlayman
                 </label>
+
+                <FieldError
+                  id="organization-error-confirmed"
+                  message={fieldError("confirmed")}
+                />
               </div>
             )}
           </div>
@@ -402,15 +572,36 @@ function OrganizationEditor({
 
         {isGroup && (
           <>
-            <OfficeInput
-              label="Telegram guruh ID"
-              placeholder="-100..."
-              required
-              maxLength={64}
-              disabled={busy}
-              value={form.telegram_id}
-              onChange={(event) => change("telegram_id", event.target.value)}
-            />
+            <div
+              id="organization-field-telegram_id"
+              onBlur={() => touch("telegram_id")}
+              className={
+                fieldError("telegram_id")
+                  ? "[&_input]:border-[#d97777]! [&_input]:bg-[#fff8f7]! [&_input]:ring-[#c64c4c]/10!"
+                  : undefined
+              }
+            >
+              <OfficeInput
+                label="Telegram guruh ID"
+                placeholder="Masalan, -1001234567890"
+                required
+                maxLength={64}
+                disabled={busy}
+                value={form.telegram_id}
+                aria-invalid={Boolean(fieldError("telegram_id"))}
+                aria-describedby={
+                  fieldError("telegram_id")
+                    ? "organization-error-telegram"
+                    : undefined
+                }
+                onChange={(event) => change("telegram_id", event.target.value)}
+              />
+
+              <FieldError
+                id="organization-error-telegram"
+                message={fieldError("telegram_id")}
+              />
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-medium">
@@ -470,35 +661,12 @@ function OrganizationEditor({
           </>
         )}
 
-        {validation && (
-          <p
-            role="alert"
-            className="rounded-2xl bg-[#faeae7] p-4 text-sm text-[#a44b43]"
-          >
-            {validation}
-          </p>
-        )}
-
-        {record && isDirection && (
-          <OfficeSwitch
-            label="Qisman yangilash (PATCH)"
-            description="Yo'nalish ma'lumotlarini PATCH orqali saqlash"
-            checked={partial}
-            disabled={busy}
-            onChange={setPartial}
-          />
-        )}
-
         <ApiValidationAlert error={save.error} />
 
         {record && (
-          <div className="space-y-3 border-t pt-5">
-            <p className="text-sm font-semibold text-[#173e3b]">
-              Qo'shimcha amallar
-            </p>
-
+          <div className="space-y-3 border-t border-[#e2e7e1] pt-3">
             <div className="flex flex-wrap gap-2">
-              {!isDirection && (
+              {isGroup && (
                 <button
                   type="button"
                   disabled={busy}
@@ -515,46 +683,14 @@ function OrganizationEditor({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirmDelete(true)}
-                className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50"
               >
+                <Trash2 size={16} />
                 O'chirish
               </button>
             </div>
 
-            {confirmDelete && (
-              <div className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4">
-                <p className="text-sm font-medium text-red-800">
-                  "{record.name}" yozuvini o'chirishni tasdiqlaysizmi?
-                </p>
-
-                <p className="text-xs text-red-700">
-                  Ushbu amal qaytarilmaydi. Bog'langan yozuvlar
-                  mavjud bo'lsa, server o'chirishni rad etishi mumkin.
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setConfirmDelete(false)}
-                    className="min-h-10 rounded-xl border bg-card px-4 text-sm"
-                  >
-                    Bekor qilish
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void deleteRecord()}
-                    className="min-h-10 rounded-xl bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-50"
-                  >
-                    {remove.isPending ? "O'chirilmoqda..." : "Tasdiqlash"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <ApiValidationAlert error={remove.error || changeStatus.error} />
+            <ApiValidationAlert error={changeStatus.error} />
           </div>
         )}
       </form>
@@ -563,10 +699,7 @@ function OrganizationEditor({
 }
 
 export function OrganizationDialog(props: Props) {
-  const detail = useOrganizationDetail(
-    props.module,
-    props.record?.id,
-  );
+  const detail = useOrganizationDetail(props.module, props.record?.id);
 
   if (!props.record) {
     return <OrganizationEditor {...props} />;
@@ -607,10 +740,6 @@ export function OrganizationDialog(props: Props) {
   }
 
   return (
-    <OrganizationEditor
-      {...props}
-      key={detail.data.id}
-      record={detail.data}
-    />
+    <OrganizationEditor {...props} key={detail.data.id} record={detail.data} />
   );
 }

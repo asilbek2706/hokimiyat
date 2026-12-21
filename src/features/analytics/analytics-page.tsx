@@ -3,11 +3,13 @@ import { useState } from "react";
 
 
 
-import { directions } from "../../mocks/data";
-import { useSessionStore } from "../auth/session.store";
-import { useTaskStore, canViewTask } from "../tasks/task.store";
 
-import { executors, mahallas } from "../tasks/task.constants";
+import { useSessionStore } from "@/stores/auth/session.store";
+import { useConnectedTaskRegistry } from "@/controllers/tasks/use-connected-task-registry";
+import { PageSkeleton } from "@/shared/components/feedback/page-skeleton";
+import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
+
+
 
 import { TASK_STATUS_LABELS } from "../../shared/types/domain";
 
@@ -28,7 +30,7 @@ import { WeeklyChart } from "./weekly-chart";
 
 export function AnalyticsPage() {
   const user = useSessionStore((state) => state.user);
-  const tasks = useTaskStore((state) => state.tasks);
+  const registry = useConnectedTaskRegistry("all");
 
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -41,9 +43,30 @@ export function AnalyticsPage() {
 
   if (!user) return null;
 
-  const visible = tasks.filter((task) =>
-    canViewTask(task, user),
+  if (registry.isPending) return <PageSkeleton />;
+  if (registry.isError) {
+    return <ApiErrorState message="Tahlil ma'lumotlarini yuklab bo'lmadi."
+      onRetry={() => void registry.refetch()} />;
+  }
+
+  const visible = registry.data.filter(
+    (task) => task.status !== "CANCELLED",
   );
+  const byDirection = new Map<string, string>();
+  const byExecutor = new Map<string, string>();
+  const byMahalla = new Map<string, string>();
+  for (const task of visible) {
+    if (task.directionId) byDirection.set(task.directionId, task.directionName || task.directionId);
+    if (task.executorId) byExecutor.set(task.executorId, task.executorName || task.executorId);
+    if (task.mahallaId) byMahalla.set(task.mahallaId, task.mahallaName || task.mahallaId);
+  }
+  function options(entries: Map<string, string>) {
+    return Array.from(entries, ([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "uz"));
+  }
+  const directions = options(byDirection);
+  const executors = options(byExecutor);
+  const mahallas = options(byMahalla);
 
   const scoped = visible.filter((task) => {
     if (direction && task.directionId !== direction) return false;
@@ -67,10 +90,7 @@ export function AnalyticsPage() {
   const groups =
     mode === "direction"
       ? directions
-          .filter((item) =>
-            user.role !== "DEPUTY" ||
-            item.id === user.directionId,
-          )
+          
           .filter((item) => !direction || item.id === direction)
           .map((item) => ({
             id: item.id,
@@ -80,11 +100,7 @@ export function AnalyticsPage() {
             ),
           }))
       : executors
-          .filter((executor) =>
-            visible.some(
-              (task) => task.executorId === executor.id,
-            ),
-          )
+          
           .map((executor) => ({
             id: executor.id,
             name: executor.name,
@@ -204,7 +220,7 @@ export function AnalyticsPage() {
         >
           <option value="">Barcha holatlar</option>
 
-          {Object.entries(TASK_STATUS_LABELS).map(
+          {Object.entries(TASK_STATUS_LABELS).filter(([key]) => key !== "CANCELLED").map(
             ([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -219,7 +235,7 @@ export function AnalyticsPage() {
       <ExecutionOverview metrics={metrics} />
 
       <div className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
-        <WeeklyChart tasks={scoped} endDate={to || undefined} />
+        <WeeklyChart tasks={filtered} startDate={from || undefined} endDate={to || undefined} />
 
         <div className="rounded-[20px] border bg-card p-5">
           <h2 className="text-base font-semibold">
@@ -232,11 +248,7 @@ export function AnalyticsPage() {
 
           <div className="mt-6 space-y-5">
             {directions
-              .filter(
-                (item) =>
-                  user.role !== "DEPUTY" ||
-                  item.id === user.directionId,
-              )
+              
               .filter(
                 (item) => !direction || item.id === direction,
               )

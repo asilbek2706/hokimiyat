@@ -1,4 +1,4 @@
-import { demoEnabled } from "@/stores/auth/session.store";
+
 import { useQuery } from "@tanstack/react-query";
 
 import { directionsService } from "@/services/directions/directions.service";
@@ -40,16 +40,10 @@ async function collectPages<T>(
 
 export function useDirectionsOptions(enabled = true) {
   return useQuery({
-    queryKey: ["directions", demoEnabled ? "demo" : "api", "options"],
+    queryKey: ["directions", "api", "options"],
     enabled,
     queryFn: async ({ signal }) => {
-      if (demoEnabled) {
-        const { getDemoRecords } = await import(
-          "@/mocks/organization/organization.mock"
-        );
-
-        return getDemoRecords("directions");
-      }
+      
 
       return collectPages(
         (page) =>
@@ -70,16 +64,10 @@ export function useDirectionsOptions(enabled = true) {
 
 export function useMahallasOptions(enabled = true) {
   return useQuery({
-    queryKey: ["mahallas", demoEnabled ? "demo" : "api", "options"],
+    queryKey: ["mahallas", "api", "options"],
     enabled,
     queryFn: async ({ signal }) => {
-      if (demoEnabled) {
-        const { getDemoRecords } = await import(
-          "@/mocks/organization/organization.mock"
-        );
-
-        return getDemoRecords("mahallas");
-      }
+      
 
       return collectPages(
         (page) =>

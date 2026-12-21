@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { inboxService } from "@/services/inbox/inbox.service";
 import { tasksService } from "@/services/tasks/tasks.service";
@@ -65,7 +66,7 @@ export function UnclassifiedPage() {
   }, []);
 
   const inbox = useQuery({
-    queryKey: ["inbox", "list", direction],
+    queryKey: ["inbox", "list", user?.id, user?.role, direction],
     queryFn: ({ signal }) => inboxService.inboxList({
       direction: direction || undefined,
       page_size: 100,
@@ -74,15 +75,15 @@ export function UnclassifiedPage() {
   });
 
   const taskQuery = useQuery({
-    queryKey: ["tasks", "inbox-options", selected?.direction],
+    queryKey: ["tasks", "inbox-options", user?.id, user?.role, selected?.direction],
     queryFn: ({ signal }) => tasksService.tasksList({
       direction: selected?.direction,
       page_size: 100,
     }, signal),
-    enabled: Boolean(selected),
+    enabled: Boolean(selected?.direction),
   });
 
-  const directions = useDirectionsOptions().data ?? [];
+  const directions = useDirectionsOptions(user?.role === "FINAL_SIGNER").data ?? [];
 
   if (!user) return null;
 
@@ -148,8 +149,16 @@ export function UnclassifiedPage() {
     }
   }
 
+  const canAttach =
+    Boolean(selected) &&
+    Boolean(chosenTask) &&
+    !taskQuery.isFetching &&
+    !taskQuery.isError &&
+    !attach.isPending &&
+    !loading;
+
   async function submit() {
-    if (!selected || !user || !taskId || loading) return;
+    if (!selected || !user || !chosenTask || !canAttach) return;
 
     setLoading(true);
     setError("");
@@ -164,7 +173,23 @@ export function UnclassifiedPage() {
       setSelected(null);
       setTaskId("");
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Xatolik yuz berdi.");
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+
+        setError(
+          !status
+            ? "Server bilan bog'lanib bo'lmadi."
+            : status === 403
+              ? "Hujjat biriktirishga ruxsatingiz yo'q."
+              : status === 404
+                ? "Hujjat yoki topshiriq topilmadi."
+                : status === 400
+                  ? "Hujjat yoki tanlangan topshiriq holatini tekshiring."
+                  : "Hujjatni biriktirib bo'lmadi. Qayta urinib ko'ring.",
+        );
+      } else {
+        setError("Hujjatni biriktirishda xatolik yuz berdi.");
+      }
     } finally {
       setLoading(false);
     }
@@ -409,7 +434,7 @@ export function UnclassifiedPage() {
               </button>
 
               <button
-                disabled={!taskId || loading}
+                disabled={!canAttach}
                 onClick={submit}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white disabled:opacity-50"
               >
@@ -447,12 +472,20 @@ export function UnclassifiedPage() {
               </label>
 
               <OfficeSelect
-                id="attach-task"
+                id="attach-task" disabled={loading || taskQuery.isFetching || taskQuery.isError || !available.length}
                 value={taskId}
                 onChange={(event) => setTaskId(event.target.value)}
                 className="min-h-11 w-full rounded-lg border bg-card px-3"
               >
-                <option value="">Topshiriqni tanlang</option>
+                <option value="">
+                  {taskQuery.isFetching
+                    ? "Topshiriqlar yuklanmoqda..."
+                    : taskQuery.isError
+                      ? "Yuklashda xatolik"
+                      : !available.length
+                        ? "Mos topshiriq mavjud emas"
+                        : "Topshiriqni tanlang"}
+                </option>
 
                 {available.map((task) => (
                   <option key={task.id} value={task.id}>
@@ -462,9 +495,26 @@ export function UnclassifiedPage() {
               </OfficeSelect>
             </div>
 
-            {!available.length && (
+            {taskQuery.isError && (
+              <div className="rounded-2xl border border-[#ecd8d5] bg-[#fbf2f0] p-4">
+                <p className="text-sm text-[#9d4540]">
+                  Topshiriqlarni yuklab bo'lmadi.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => void taskQuery.refetch()}
+                  disabled={taskQuery.isFetching}
+                  className="mt-2 text-sm font-semibold text-primary hover:underline"
+                >
+                  Qayta urinish
+                </button>
+              </div>
+            )}
+
+            {!taskQuery.isFetching && !taskQuery.isError && !available.length && (
               <p className="text-sm text-muted-foreground">
-                Ushbu yo'nalishda mos faol topshiriq mavjud emas.
+                Ushbu yo'nalishda hujjat biriktirish mumkin bo'lgan topshiriq topilmadi.
               </p>
             )}
 

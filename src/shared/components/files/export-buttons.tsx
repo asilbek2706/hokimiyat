@@ -12,12 +12,14 @@ import {
 
 import {
   exportReport,
+  type ExportFormat,
   type ExportReport,
 } from "../../lib/office-export";
 
 interface ExportButtonsProps {
   report: ExportReport;
   filename: string;
+  formats?: ExportFormat[];
 }
 
 const formats = [
@@ -35,18 +37,25 @@ const formats = [
     icon: FileText,
     style: "bg-[#f9e7e6] text-[#b44e54]",
   },
+  {
+    format: "docx",
+    title: "Word",
+    description: "Matnli hujjat (.docx)",
+    icon: FileText,
+    style: "bg-[#e7edf7] text-[#42628e]",
+  },
 ] as const;
 
 export function ExportButtons({
   report,
   filename,
+  formats: enabledFormats = ["xlsx", "pdf"],
 }: ExportButtonsProps) {
-  const [loading, setLoading] =
-    useState<"xlsx" | "pdf" | null>(null);
+  const [loading, setLoading] = useState<ExportFormat | null>(null);
 
   const [error, setError] = useState("");
 
-  async function download(format: "xlsx" | "pdf") {
+  async function download(format: ExportFormat) {
     if (loading) return;
 
     setLoading(format);
@@ -108,7 +117,9 @@ export function ExportButtons({
 
             <DropdownMenu.Separator className="mx-2 mb-2 h-px bg-border" />
 
-            {formats.map((item) => {
+            {formats
+              .filter((item) => enabledFormats.includes(item.format))
+              .map((item) => {
               const Icon = item.icon;
 
               return (
@@ -141,7 +152,7 @@ export function ExportButtons({
                   />
                 </DropdownMenu.Item>
               );
-            })}
+              })}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

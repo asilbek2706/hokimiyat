@@ -27,8 +27,8 @@ export function DistributionPanel({
   );
 
   return (
-    <section className="overflow-hidden rounded-[22px] border bg-card p-5 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="overflow-hidden rounded-[18px] border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">
             {title}
@@ -42,7 +42,7 @@ export function DistributionPanel({
         <button
           type="button"
           onClick={() => onSelect("")}
-          className={`flex items-center gap-3 rounded-[15px] px-4 py-2.5 transition-colors ${
+          className={`flex min-h-10 items-center gap-3 rounded-[13px] px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
             !selected
               ? "bg-accent text-primary"
               : "bg-muted text-muted-foreground hover:bg-accent"
@@ -58,7 +58,7 @@ export function DistributionPanel({
         </button>
       </div>
 
-      <div className="mt-6 flex h-4 w-full gap-1 overflow-hidden rounded-full bg-muted">
+      <div className="mt-4 flex h-3 w-full gap-1 overflow-hidden rounded-full bg-muted">
         {items
           .filter((item) => item.value > 0)
           .map((item) => (
@@ -77,7 +77,7 @@ export function DistributionPanel({
           ))}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {items.map((item) => {
           const percent = total
             ? Math.round((item.value / total) * 100)
@@ -91,7 +91,7 @@ export function DistributionPanel({
               key={item.key}
               aria-pressed={active}
               onClick={() => onSelect(active ? "" : item.key)}
-              className="group flex min-w-0 items-center justify-between gap-3 rounded-[15px] border px-4 py-3.5 text-left transition-all duration-200 hover:-translate-y-0.5"
+              className="group flex min-w-0 items-center justify-between gap-2 rounded-[13px] border px-3 py-2.5 text-left transition-colors hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               style={{
                 backgroundColor: active
                   ? item.background
@@ -114,7 +114,7 @@ export function DistributionPanel({
                 </div>
 
                 <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="text-2xl font-semibold tracking-tight tabular-nums">
+                  <span className="text-xl font-semibold tracking-tight tabular-nums">
                     {item.value}
                   </span>
 
@@ -125,7 +125,7 @@ export function DistributionPanel({
               </div>
 
               <span
-                className="rounded-full px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+                className="rounded-full px-2 py-1 text-[11px] font-semibold tabular-nums"
                 style={{
                   backgroundColor: item.background,
                   color: "#354b41",

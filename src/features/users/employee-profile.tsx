@@ -12,11 +12,13 @@ import { Link } from "react-router-dom";
 
 import type { ManagedEmployee } from "../administration/types/administration.types";
 
-import { useAdministrationStore } from "../administration/stores/administration.store";
-import { useSessionStore } from "../auth/session.store";
-import { useTaskStore, canViewTask } from "../tasks/task.store";
+import { useDirectionsOptions, useMahallasOptions } from "@/controllers/administration/use-directory-options";
+import { useSessionStore } from "@/stores/auth/session.store";
+import { useConnectedTaskRegistry } from "@/controllers/tasks/use-connected-task-registry";
+import { PageSkeleton } from "@/shared/components/feedback/page-skeleton";
+import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
 
-import { directions } from "../../mocks/data";
+
 import { ROLE_LABELS } from "../../shared/constants/permissions";
 
 import { calculateMetrics } from "../analytics/analytics.utils";
@@ -40,38 +42,44 @@ export function EmployeeProfile({
 }: EmployeeProfileProps) {
   const user = useSessionStore((state) => state.user);
 
-  const tasks = useTaskStore((state) => state.tasks);
-
-  const mahallas = useAdministrationStore(
-    (state) => state.mahallas,
-  );
-
+  const showTasks = Boolean(user) && user?.role !== "ADMIN" && employee.role !== "ADMIN";
+  const registry = useConnectedTaskRegistry("all", showTasks);
+  const directions = useDirectionsOptions();
+  const mahallas = useMahallasOptions();
   if (!user) return null;
 
   const admin = user.role === "ADMIN";
+  const queries = showTasks ? [directions, mahallas, registry] : [directions, mahallas];
+  const failed = queries.filter((query) => query.isError);
+  if (failed.length || queries.some((query) => query.isPending)) {
+    return (
+      <OfficeDialog title="Xodim profili" wide onClose={onClose}>
+        {failed.length ? (
+          <ApiErrorState
+            message="Profil ma'lumotlarini yuklab bo'lmadi."
+            onRetry={() => { for (const query of failed) void query.refetch(); }}
+          />
+        ) : <PageSkeleton />}
+      </OfficeDialog>
+    );
+  }
 
-  const mahalla = mahallas.find(
-    (item) => item.id === employee.mahallaId,
-  );
-
-  const direction = directions.find(
-    (item) => item.id === employee.directionId,
-  );
+  const tasks = showTasks ? registry.data ?? [] : [];
+  const direction = directions.data?.find((item) => item.id === employee.directionId);
+  const mahalla = mahallas.data?.find((item) => item.id === employee.mahallaId);
 
   const related = tasks.filter((task) => {
-    if (!canViewTask(task, user)) return false;
 
     if (employee.role === "EXECUTOR") {
       return task.executorId === employee.id;
     }
 
     if (employee.role === "DEPUTY") {
-      return task.directionId === employee.directionId;
+      return Boolean(employee.directionId) && task.directionId === employee.directionId;
     }
 
     if (employee.role === "FINAL_SIGNER") {
       return (
-        task.status === "FINAL_REVIEW" ||
         task.signatures.some(
           (signature) => signature.signerId === employee.id,
         )

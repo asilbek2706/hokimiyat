@@ -1,5 +1,7 @@
+import { EmployeeStatusDialog } from "@/features/users/components/employee-status-dialog";
+import { UserRoundCheck, UserRoundX } from "lucide-react";
 import { ProfileDropdown } from "@/features/profile/components/profile-dropdown";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
 import { OfficeTooltip } from "@/shared/components/overlays/office-tooltip";
 import { History } from "lucide-react";
 import { ConnectedAuditPage } from "@/features/audit/connected-audit-page";
@@ -92,6 +94,12 @@ function DirectoryContent({ section }: { section: Section }) {
 
   const [organizationEditor, setOrganizationEditor] =
     useState<{ record?: OrganizationRecord } | null>(null);
+
+  const [statusUser, setStatusUser] = useState<{
+    id: string;
+    fullName: string;
+    active: boolean;
+  } | null>(null);
 
   const [passwordUser, setPasswordUser] = useState<{
     id: string;
@@ -247,6 +255,17 @@ function DirectoryContent({ section }: { section: Section }) {
         />
       )}
 
+      {statusUser && section.key === "users" && (
+        <EmployeeStatusDialog
+          employee={statusUser}
+          onClose={() => setStatusUser(null)}
+          onSaved={(message) => {
+            setStatusUser(null);
+            setSuccess(message);
+          }}
+        />
+      )}
+
       {passwordUser && section.key === "users" && (
         <SetPasswordDialog
           userId={passwordUser.id}
@@ -311,17 +330,18 @@ function DirectoryContent({ section }: { section: Section }) {
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[1.4fr_1fr_140px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
+            <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
               <span>Nomi</span>
               <span>{section.association}</span>
               <span>Holati</span>
+              <span className="text-right">Amallar</span>
             </div>
 
             <div className="divide-y">
               {query.data.rows.map((row) => (
                 <div
                   key={row.id}
-                  className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#edf4f0] md:grid-cols-[1.4fr_1fr_140px] md:gap-5 md:px-6"
+                  className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#edf4f0] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] md:gap-5 md:px-6"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#e3eee9] text-[#176b5f]">
@@ -336,13 +356,10 @@ function DirectoryContent({ section }: { section: Section }) {
                             onClick={() =>
                               setEditor({ userId: row.id })
                             }
-                            className="group inline-flex items-center gap-2 text-left transition hover:text-[#176b5f]"
+                            className="max-w-full break-words text-left transition-colors hover:text-[#176b5f] hover:underline underline-offset-4"
                           >
                             {row.title}
-                            <Pencil
-                              size={15}
-                              className="shrink-0 text-[#917039] opacity-70 transition group-hover:opacity-100"
-                            />
+                            
                           </button>
                         ) : (
                           <button
@@ -353,14 +370,11 @@ function DirectoryContent({ section }: { section: Section }) {
                                 record: row.record,
                               })
                             }
-                            className="group inline-flex items-center gap-2 text-left transition hover:text-[#176b5f]"
+                            className="max-w-full break-words text-left transition-colors hover:text-[#176b5f] hover:underline underline-offset-4"
                           >
                             {row.title}
 
-                            <Pencil
-                              size={15}
-                              className="shrink-0 text-[#917039] opacity-70 transition group-hover:opacity-100"
-                            />
+                            
                           </button>
                         )}
                       </p>
@@ -374,7 +388,7 @@ function DirectoryContent({ section }: { section: Section }) {
                     {row.association}
                   </p>
 
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3 md:contents">
                   <span
                     className={cn(
                       "inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
@@ -389,12 +403,55 @@ function DirectoryContent({ section }: { section: Section }) {
                     <span className="size-1.5 rounded-full bg-current" />
                     {row.status}
                   </span>
+                    <div className="ml-auto flex items-center justify-end gap-2">
+
+                  {section.key === "users" &&
+                    currentUserId &&
+                    currentUserId !== row.id &&
+                    typeof row.active === "boolean" && (
+                      <button
+                        type="button"
+                        title={
+                          row.active
+                            ? "Faolsizlantirish"
+                            : "Faollashtirish"
+                        }
+                        aria-label={
+                          row.title +
+                          (row.active
+                            ? " — faolsizlantirish"
+                            : " — faollashtirish")
+                        }
+                        onClick={() => {
+                          if (typeof row.active !== "boolean") return;
+
+                          setStatusUser({
+                            id: row.id,
+                            fullName: row.title,
+                            active: row.active,
+                          });
+                        }}
+                        className={cn(
+                          "flex size-11 shrink-0 items-center justify-center rounded-2xl border transition-colors",
+                          row.active
+                            ? "border-[#ecd5d2] bg-[#faeeec] text-[#b44e48] hover:bg-[#f3dcd8]"
+                            : "border-[#c9e2d6] bg-[#e5f2eb] text-[#176b5f] hover:bg-[#cfe8dc]",
+                        )}
+                      >
+                        {row.active ? (
+                          <UserRoundX size={18} />
+                        ) : (
+                          <UserRoundCheck size={18} />
+                        )}
+                      </button>
+                    )}
+
 
                   {section.key === "users" &&
                     currentUserId !== row.id && (
                       <button
                         type="button"
-                        aria-label={row.title + " uchun parol belgilash"}
+                        title="Parol o'rnatish" aria-label={row.title + " uchun parol belgilash"}
                         onClick={() =>
                           setPasswordUser({
                             id: row.id,
@@ -406,7 +463,27 @@ function DirectoryContent({ section }: { section: Section }) {
                         <KeyRound size={18} />
                       </button>
                     )}
-                  </div>
+                    <button
+                        type="button"
+                        title="Tahrirlash"
+                        aria-label={row.title + " — tahrirlash"}
+                        disabled={section.key !== "users" && !row.record}
+                        onClick={() => {
+                          if (section.key === "users") {
+                            setEditor({ userId: row.id });
+                          } else if (row.record) {
+                            setOrganizationEditor({
+                              record: row.record,
+                            });
+                          }
+                        }}
+                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[#cee2d9] bg-[#e5f0eb] text-[#176b5f] transition-all duration-200 hover:border-[#a8cdbd] hover:bg-[#cee6dc] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b5f] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Pencil size={18} strokeWidth={1.8} />
+                      </button>
+                    </div>
+                    
+</div>
                 </div>
               ))}
             </div>
@@ -453,7 +530,57 @@ function DirectoryContent({ section }: { section: Section }) {
   );
 }
 
+export function ConnectedMahallaAdministration() {
+  const section = sections.find((item) => item.key === "mahallas");
+
+  if (!section) {
+    throw new Error("Mahalla boshqaruvi bo'limi sozlanmagan.");
+  }
+
+  return <DirectoryContent section={section} />;
+}
+
 export function ConnectedAdministration() {
+  const [adminMobileOpen, setAdminMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!adminMobileOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const media = window.matchMedia("(min-width: 1280px)");
+
+    document.body.style.overflow = "hidden";
+
+    function closeMenu() {
+      setAdminMobileOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeMenu();
+    }
+
+    function handleResize() {
+      if (media.matches) closeMenu();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("popstate", closeMenu);
+    media.addEventListener("change", handleResize);
+
+    document.getElementById("admin-sidebar-close")?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("popstate", closeMenu);
+      media.removeEventListener("change", handleResize);
+
+      if (!media.matches) {
+        document.getElementById("admin-sidebar-toggle")?.focus();
+      }
+    };
+  }, [adminMobileOpen]);
+
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(
@@ -519,33 +646,50 @@ export function ConnectedAdministration() {
   ];
 
   return (
-    <div className="min-h-dvh bg-[#eef1ed] p-3 lg:p-4">
+    <div className="min-h-dvh bg-[#eef1ed] p-3 xl:p-4">
       <div
         className={cn(
-          "mx-auto grid max-w-[1920px] items-start gap-3 lg:gap-5 transition-[grid-template-columns] duration-300",
+          "mx-auto grid max-w-[1920px] items-start gap-3 xl:gap-5 transition-[grid-template-columns] duration-300",
           collapsed
-            ? "lg:grid-cols-[84px_minmax(0,1fr)]"
-            : "lg:grid-cols-[264px_minmax(0,1fr)]",
+            ? "xl:grid-cols-[84px_minmax(0,1fr)]"
+            : "xl:grid-cols-[264px_minmax(0,1fr)]",
         )}
       >
+        {adminMobileOpen && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Menyuni yopish"
+            onClick={() => setAdminMobileOpen(false)}
+            className="fixed inset-0 z-[60] bg-[#102d29]/55 backdrop-blur-[3px] xl:hidden"
+          />
+        )}
+
         <aside
+          id="admin-sidebar"
+          aria-label="Administrator navigatsiyasi"
           className={cn(
             "flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-white/10 bg-[#173e3b] text-[#f5f3eb]",
             "shadow-[0_10px_35px_rgba(23,62,59,0.13)]",
-            "lg:sticky lg:top-4 lg:h-[calc(100dvh-32px)]",
+            "fixed inset-y-3 left-3 z-[70] w-[min(290px,calc(100vw-32px))]",
+            "transition-[translate,visibility] duration-300 ease-out",
+            "xl:sticky xl:inset-auto xl:top-4 xl:z-auto xl:h-[calc(100dvh-32px)] xl:w-auto xl:visible xl:translate-x-0",
+            adminMobileOpen
+              ? "visible translate-x-0"
+              : "invisible -translate-x-[115%]",
           )}
         >
           <div
             className={cn(
               "flex shrink-0 items-center gap-3 border-b border-white/10 p-4",
-              collapsed && "lg:justify-center lg:px-2",
+              collapsed && "xl:justify-center xl:px-2",
             )}
           >
             <div className="flex size-12 shrink-0 items-center justify-center rounded-[17px] border border-white/10 bg-white/10 text-[#d4b574]">
               <ShieldCheck size={25} strokeWidth={1.8} />
             </div>
 
-            <div className={cn(collapsed && "lg:hidden")}>
+            <div className={cn(collapsed && "xl:hidden")}>
               <h1 className="text-lg font-semibold tracking-tight">
                 Hokimlik
               </h1>
@@ -554,11 +698,20 @@ export function ConnectedAdministration() {
                 Tizim boshqaruvi
               </p>
             </div>
+            <button
+              id="admin-sidebar-close"
+              type="button"
+              aria-label="Menyuni yopish"
+              onClick={() => setAdminMobileOpen(false)}
+              className="ml-auto flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition hover:bg-white/15 xl:hidden"
+            >
+              <X size={20} />
+            </button>
           </div>
 
           <nav
             aria-label="Administrator menyusi"
-            className="flex min-h-0 gap-1.5 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto [scrollbar-color:#46716b_transparent] [scrollbar-width:thin]"
+            className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain p-3 [scrollbar-color:#46716b_transparent] [scrollbar-width:thin]"
           >
             {navigation.map((item) => {
               const Icon = item.icon;
@@ -571,17 +724,18 @@ export function ConnectedAdministration() {
                 <OfficeTooltip
                   key={item.to}
                   label={item.label}
-                  enabled={collapsed}
+                  enabled={collapsed && !adminMobileOpen}
                   side="right"
                   icon={<Icon size={16} />}
                 >
                   <NavLink
                     to={item.to}
+                    onClick={() => setAdminMobileOpen(false)}
                     end
                     aria-label={item.label}
                     className={cn(
                       "group flex min-h-12 shrink-0 items-center gap-3 rounded-[16px] px-4 text-sm font-medium transition-all duration-200",
-                      collapsed && "lg:justify-center lg:px-0",
+                      collapsed && "xl:justify-center xl:px-0",
                       active
                         ? "bg-[#d4b574] text-[#173e3b] shadow-sm"
                         : "text-[#d3e4de] hover:bg-white/10 hover:text-[#faf9f4]",
@@ -601,7 +755,7 @@ export function ConnectedAdministration() {
                     <span
                       className={cn(
                         "whitespace-nowrap",
-                        collapsed && "lg:hidden",
+                        collapsed && "xl:hidden",
                       )}
                     >
                       {item.label}
@@ -614,15 +768,15 @@ export function ConnectedAdministration() {
 
           <div
             className={cn(
-              "hidden shrink-0 items-center gap-3 border-t border-white/10 p-4 lg:flex",
-              collapsed && "justify-center px-2",
+              "flex shrink-0 items-center gap-3 border-t border-white/10 p-4",
+              collapsed && "xl:justify-center xl:px-2",
             )}
           >
             <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 font-semibold text-[#e3c787]">
               {user?.fullName?.charAt(0).toUpperCase()}
             </div>
 
-            {!collapsed && (
+            {(!collapsed || adminMobileOpen) && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">
                   {user?.fullName}
@@ -636,9 +790,21 @@ export function ConnectedAdministration() {
           </div>
         </aside>
 
-        <main className="min-w-0 space-y-5">
-          <header className="sticky top-3 lg:top-4 z-30 flex min-h-[76px] items-center justify-between gap-3 rounded-[24px] border bg-[#faf9f5]/95 px-4 shadow-[0_4px_18px_rgba(23,62,59,0.035)] backdrop-blur-xl sm:px-5">
+        <main inert={adminMobileOpen} className="min-w-0 space-y-5">
+          <header className="sticky top-3 xl:top-4 z-30 flex min-h-[76px] items-center justify-between gap-3 rounded-[24px] border bg-[#faf9f5]/95 px-4 shadow-[0_4px_18px_rgba(23,62,59,0.035)] backdrop-blur-xl sm:px-5">
             <div className="flex min-w-0 items-center gap-4">
+              <button
+                id="admin-sidebar-toggle"
+                type="button"
+                aria-label="Menyuni ochish"
+                aria-controls="admin-sidebar"
+                aria-expanded={adminMobileOpen}
+                onClick={() => setAdminMobileOpen(true)}
+                className="flex size-11 shrink-0 items-center justify-center rounded-[15px] border border-[#d6e4dc] bg-[#e6efe9] text-[#176b5f] transition hover:bg-[#d4e6dc] active:scale-95 xl:hidden"
+              >
+                <Menu size={23} strokeWidth={1.8} />
+              </button>
+
               <OfficeTooltip
                 label={collapsed ? "Menyuni ochish" : "Menyuni yig'ish"}
                 side="bottom"
@@ -648,7 +814,7 @@ export function ConnectedAdministration() {
                   aria-label={collapsed ? "Menyuni ochish" : "Menyuni yig'ish"}
                   aria-expanded={!collapsed}
                   onClick={() => setCollapsed((current) => !current)}
-                  className="hidden size-11 shrink-0 items-center justify-center rounded-[15px] border border-[#d6e4dc] bg-[#e6efe9] text-[#176b5f] transition hover:bg-[#d4e6dc] lg:flex"
+                  className="hidden size-11 shrink-0 items-center justify-center rounded-[15px] border border-[#d6e4dc] bg-[#e6efe9] text-[#176b5f] transition hover:bg-[#d4e6dc] xl:flex"
                 >
                   {collapsed ? (
                     <PanelLeftOpen size={21} />

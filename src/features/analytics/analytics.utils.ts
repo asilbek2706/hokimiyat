@@ -1,5 +1,9 @@
 import type { Task } from "../../shared/types/domain";
-import { getCurrentDelay } from "../tasks/task.metrics";
+
+function overdueTask(task: Task & { isOverdue?: boolean }) {
+  if (task.status === "COMPLETED" || task.status === "CANCELLED") return false;
+  return task.isOverdue ?? (Date.parse(task.dueAt) < Date.now());
+}
 
 export function tashkentDate(value: string | number | Date) {
   return new Date(
@@ -33,7 +37,7 @@ export function calculateMetrics(tasks: Task[]) {
   );
 
   const overdue = active.filter(
-    (task) => Boolean(getCurrentDelay(task)),
+    (task) => overdueTask(task),
   );
 
   const returned = active.filter(
@@ -55,25 +59,17 @@ export function calculateMetrics(tasks: Task[]) {
       )
       .map((delay) => delay.minutes);
 
-    const current = getCurrentDelay(task);
-
-    if (
-      current &&
-      current.responsibleId === task.executorId
-    ) {
-      previous.push(current.minutes);
+    if (["NEW", "IN_PROGRESS", "RETURNED"].includes(task.status)) {
+      const minutes = Math.floor((Date.now() - Date.parse(task.stageDueAt)) / 60000);
+      if (minutes > 0) previous.push(minutes);
     }
 
     return previous;
   });
 
-  const onTime = completed.filter(
-    (task) =>
-      !task.delays.some(
-        (delay) =>
-          ["ACCEPTANCE", "EXECUTION"].includes(delay.stage) &&
-          delay.minutes > 0,
-      ),
+  const timed = completed.filter((task) => task.completedAt && Number.isFinite(Date.parse(task.completedAt)));
+  const onTime = timed.filter((task) =>
+    task.completedAt && Date.parse(task.completedAt) <= Date.parse(task.dueAt),
   );
 
   const signingTimes = active.flatMap((task) =>
@@ -123,8 +119,8 @@ export function calculateMetrics(tasks: Task[]) {
     returned: returned.length,
     documentProblems: documentProblems.length,
     completionRate: percentage(completed.length, active.length),
-    onTimeRate: completed.length
-      ? percentage(onTime.length, completed.length)
+    onTimeRate: timed.length
+      ? Math.round(onTime.length * 1000 / timed.length) / 10
       : null,
     avgDelay: Number(avgDelay.toFixed(1)),
     avgSigning:
@@ -168,8 +164,8 @@ export function weeklyMetrics(
 
       overdue: dayTasks.filter(
         (task) =>
-          tashkentDate(task.stageDueAt) === date &&
-          Boolean(getCurrentDelay(task)),
+          tashkentDate(task.dueAt) === date &&
+          overdueTask(task),
       ).length,
     };
   });

@@ -31,6 +31,16 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
   async function download(item?: TaskDocument) {
     if (loading) return;
 
+    if (item && (!item.url || item.scanStatus !== "SAFE")) {
+      setError("Hujjat yuklab olish uchun mavjud emas.");
+      return;
+    }
+
+    if (!item && !task.actUrl) {
+      setError("Ijro dalolatnomasi mavjud emas.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
@@ -42,9 +52,9 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
       if (!logged) {
         setError("Yuklash boshlandi, ammo jurnalga yozilmadi.");
       }
-    } catch (error) {
+    } catch {
       setError(
-        error instanceof Error ? error.message : "Yuklashda xatolik yuz berdi.",
+        "Hujjatni yuklab bo'lmadi. Qayta urinib ko'ring.",
       );
     } finally {
       setLoading(false);
@@ -60,7 +70,7 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
         <button
           type="button"
           aria-label="Yuklab olish"
-          disabled={loading || file.scanStatus !== "SAFE"}
+          disabled={loading || !file.url || file.scanStatus !== "SAFE"}
           onClick={() => download(file)}
           className={button}
         >
@@ -86,7 +96,7 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
         </button>
       </OfficeTooltip>
 
-      {task.status === "COMPLETED" && (
+      {task.status === "COMPLETED" && task.actUrl && (
         <OfficeTooltip label="Ijro dalolatnomasi">
           <button
             type="button"
@@ -148,7 +158,7 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
                   </p>
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {item.url ? formatFileSize(item.size) : "Namuna"}
+                    {item.url ? formatFileSize(item.size) : "Havola mavjud emas"}
                     {" · "}
                     {item.channel}
                   </p>
@@ -157,7 +167,7 @@ export function DocumentActions({ task, file, user }: DocumentActionsProps) {
                 <button
                   type="button"
                   aria-label={`${item.version}-versiyani yuklab olish`}
-                  disabled={loading || item.scanStatus !== "SAFE"}
+                  disabled={loading || !item.url || item.scanStatus !== "SAFE"}
                   className={button}
                   onClick={() => download(item)}
                 >

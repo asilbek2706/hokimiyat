@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 
 import { organizationService } from "@/services/organization/organization.service";
-import { demoEnabled } from "@/stores/auth/session.store";
+
 
 import type {
   OrganizationModule,
@@ -13,7 +13,7 @@ import type {
   OrganizationFilters,
 } from "@/features/organization/types/organization.types";
 
-const mode = demoEnabled ? "demo" : "api";
+const mode = "api";
 
 export function useOrganizationList(
   module: OrganizationModule,
@@ -41,19 +41,17 @@ export function useOrganizationSave(
       id?: string;
       form: OrganizationForm;
       partial?: boolean;
-    }) => id && !demoEnabled && !partial
+    }) => id && !partial
       ? organizationService.update(module, id, form)
       : organizationService.save(module, form, id),
 
-    onSuccess: async () => {
-      const keys = demoEnabled
-        ? ["directions", "mahallas", "groups"]
-        : ["directions", "mahallas", "groups", "users", "audit"];
+    onSuccess: () => {
+      const keys = ["directions", "mahallas", "groups", "users", "audit", "tasks", "dashboard"];
 
-      await Promise.all(
+      void Promise.all(
         keys.map((key) =>
           queryClient.invalidateQueries({
-            queryKey: demoEnabled ? [key, mode] : [key],
+            queryKey: [key],
           }),
         ),
       );
@@ -95,7 +93,7 @@ export function useOrganizationDetail(
     queryKey: [module, "detail", id],
     queryFn: ({ signal }) =>
       organizationService.retrieve(module, id!, signal),
-    enabled: Boolean(id) && !demoEnabled,
+    enabled: Boolean(id),
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -106,34 +104,67 @@ export function useOrganizationActions(
 ) {
   const client = useQueryClient();
 
-  const invalidate = async () => {
-    await Promise.all(
-      [
-        "directions",
-        "mahallas",
-        "groups",
-        "users",
-        "tasks",
-        "dashboard",
-        "audit",
-      ].map((key) =>
-        client.invalidateQueries({ queryKey: [key] })
-      )
+  function invalidate(deletedId?: string) {
+    const keys = [
+      "directions",
+      "mahallas",
+      "groups",
+      "users",
+      "tasks",
+      "dashboard",
+      "audit",
+    ];
+
+    void Promise.all(
+      keys.map((key) =>
+        client.invalidateQueries({
+          queryKey: [key],
+          predicate: (query) => {
+            const [resource, type, id] = query.queryKey;
+
+            if (
+              deletedId &&
+              resource === module &&
+              type === "detail" &&
+              id === deletedId
+            ) {
+              return false;
+            }
+
+            return true;
+          },
+        }),
+      ),
     );
-  };
+  }
 
   const remove = useMutation({
     mutationFn: (id: string) =>
       organizationService.remove(module, id),
-    onSuccess: invalidate,
+
+    onSuccess: (_, id) => {
+      client.removeQueries({
+        queryKey: [module, "detail", id],
+        exact: true,
+      });
+
+      invalidate(id);
+    },
   });
 
   const changeStatus = useMutation({
-    mutationFn: ({ id, active }: {
+    mutationFn: ({
+      id,
+      active,
+    }: {
       id: string;
       active: boolean;
-    }) => organizationService.patch(module, id, active),
-    onSuccess: invalidate,
+    }) =>
+      organizationService.patch(module, id, active),
+
+    onSuccess: () => {
+      invalidate();
+    },
   });
 
   return { remove, changeStatus };

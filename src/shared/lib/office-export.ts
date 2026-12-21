@@ -6,6 +6,8 @@ export interface ExportReport {
   qr?: string;
 }
 
+export type ExportFormat = "xlsx" | "pdf" | "docx";
+
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -22,7 +24,7 @@ export function saveBlob(blob: Blob, filename: string) {
 
 export async function createReport(
   report: ExportReport,
-  format: "xlsx" | "pdf",
+  format: ExportFormat,
 ): Promise<Blob> {
   const { title, columns, rows, description, qr } = report;
 
@@ -100,6 +102,75 @@ export async function createReport(
     return new Blob([buffer as ArrayBuffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
+  }
+
+  if (format === "docx") {
+    const {
+      Document,
+      HeadingLevel,
+      Packer,
+      Paragraph,
+      ShadingType,
+      Table,
+      TableCell,
+      TableRow,
+      TextRun,
+      WidthType,
+    } = await import("docx");
+
+    const document = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({
+              text: title,
+              heading: HeadingLevel.HEADING_1,
+              spacing: { after: 180 },
+            }),
+            ...(description
+              ? [new Paragraph({ text: description, spacing: { after: 240 } })]
+              : []),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                columns,
+                ...rows.map((row) =>
+                  columns.map((_, index) => row[index] ?? ""),
+                ),
+              ].map(
+                (row, rowIndex) =>
+                  new TableRow({
+                    tableHeader: rowIndex === 0,
+                    children: row.map(
+                      (text) =>
+                        new TableCell({
+                          shading: {
+                            type: ShadingType.CLEAR,
+                            fill: rowIndex === 0 ? "153D39" : "FCFBF8",
+                          },
+                          children: [
+                            new Paragraph({
+                              children: [
+                                new TextRun({
+                                  text,
+                                  bold: rowIndex === 0,
+                                  color:
+                                    rowIndex === 0 ? "FCFBF8" : "213832",
+                                }),
+                              ],
+                            }),
+                          ],
+                        }),
+                    ),
+                  }),
+              ),
+            }),
+          ],
+        },
+      ],
+    });
+
+    return Packer.toBlob(document);
   }
 
   const [{ default: pdfMake }, { default: fonts }] =
@@ -203,7 +274,7 @@ export async function createReport(
 
 export async function exportReport(
   report: ExportReport,
-  format: "xlsx" | "pdf",
+  format: ExportFormat,
   filename: string,
 ) {
   const blob = await createReport(report, format);

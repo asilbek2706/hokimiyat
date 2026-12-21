@@ -30,6 +30,7 @@ export function useUserMutations() {
         "users",
         "directions",
         "mahallas",
+        "task-form",
         "dashboard",
         "audit",
       ].map((key) =>
@@ -54,6 +55,18 @@ export function useUserMutations() {
       id: string;
       payload: UpdateUserPayload;
     }) => usersService.usersPartialUpdate(id, payload),
+    onSuccess: invalidateUsers,
+  });
+
+  const replaceUser = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Parameters<typeof usersService.usersUpdate>[1];
+    }) => usersService.usersUpdate(id, payload),
+
     onSuccess: invalidateUsers,
   });
 
@@ -93,6 +106,7 @@ export function useUserMutations() {
   return {
     createUser,
     updateUser,
+    replaceUser,
     deactivateUser,
     setPassword,
     importUsers,

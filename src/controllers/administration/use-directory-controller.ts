@@ -15,6 +15,7 @@ export type DirectoryModule =
   | "groups";
 
 export interface DirectoryRow {
+  active?: boolean;
   record?: OrganizationRecord;
   id: string;
   title: string;
@@ -57,6 +58,7 @@ async function loadDirectory(
         rows: data.results.map((user) => ({
           id: user.id,
           title: user.full_name,
+          active: user.active,
           subtitle: user.role
             ? ROLE_LABELS[user.role]
             : user.position || "Lavozim belgilanmagan",

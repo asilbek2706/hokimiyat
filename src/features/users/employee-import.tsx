@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { Download, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
 
-import { directions as demoDirections } from "../../mocks/data";
+
 
 import {
   useDirectionsOptions,
@@ -12,7 +12,7 @@ import {
 import { useUserMutations } from "@/controllers/users/use-user-controller";
 import { ApiValidationAlert } from "@/shared/components/feedback/api-validation-alert";
 
-import { useAdministrationStore } from "../administration/stores/administration.store";
+
 import type { ManagedEmployee } from "../administration/types/administration.types";
 
 import { OfficeDialog } from "../../shared/components/overlays/office-dialog";
@@ -46,24 +46,6 @@ interface ImportContentProps extends EmployeeImportProps {
   onImport: (items: ManagedEmployee[]) => Promise<void>;
   connected?: boolean;
   serverError?: unknown;
-}
-
-export function EmployeeImport({ onClose }: EmployeeImportProps) {
-  const { employees, mahallas, saveEmployee } = useAdministrationStore();
-
-  return (
-    <ImportContent
-      onClose={onClose}
-      directions={demoDirections}
-      mahallas={mahallas}
-      employees={employees}
-      onImport={async (items) => {
-        for (const item of items) {
-          saveEmployee(item);
-        }
-      }}
-    />
-  );
 }
 
 export function ConnectedEmployeeImport({
@@ -520,3 +502,5 @@ function ImportContent({
     </OfficeDialog>
   );
 }
+
+export { ConnectedEmployeeImport as EmployeeImport };
