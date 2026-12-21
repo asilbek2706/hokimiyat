@@ -13,6 +13,7 @@ import { weeklyMetrics } from "./analytics.utils";
 
 interface WeeklyChartProps {
   tasks: Task[];
+  startDate?: string;
   endDate?: string;
 }
 
@@ -36,9 +37,12 @@ const series = [
 
 export function WeeklyChart({
   tasks,
+  startDate,
   endDate,
 }: WeeklyChartProps) {
-  const data = weeklyMetrics(tasks, endDate);
+  const data = weeklyMetrics(tasks, endDate).filter(
+    (day) => !startDate || day.date >= startDate,
+  );
 
   return (
     <section className="min-w-0 rounded-[20px] border bg-card p-5">
@@ -49,7 +53,9 @@ export function WeeklyChart({
           </h2>
 
           <p className="mt-1 text-xs text-muted-foreground">
-            {data[0].date} — {data[6].date}
+            {data.length
+              ? [data[0].date, data[data.length - 1].date].join(" — ")
+              : "Tanlangan davr hali boshlanmagan."}
           </p>
         </div>
 
@@ -161,7 +167,7 @@ export function WeeklyChart({
       </div>
 
       <p className="mt-4 text-xs text-muted-foreground">
-        Kechikkanlar amaldagi bosqich muddati bo'yicha hisoblangan.
+        Kechikkan topshiriqlar ijro muddati bo'yicha hisoblangan.
       </p>
     </section>
   );

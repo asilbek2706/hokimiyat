@@ -49,7 +49,9 @@ export function AnalyticsPage() {
       onRetry={() => void registry.refetch()} />;
   }
 
-  const visible = registry.data;
+  const visible = registry.data.filter(
+    (task) => task.status !== "CANCELLED",
+  );
   const byDirection = new Map<string, string>();
   const byExecutor = new Map<string, string>();
   const byMahalla = new Map<string, string>();
@@ -218,7 +220,7 @@ export function AnalyticsPage() {
         >
           <option value="">Barcha holatlar</option>
 
-          {Object.entries(TASK_STATUS_LABELS).map(
+          {Object.entries(TASK_STATUS_LABELS).filter(([key]) => key !== "CANCELLED").map(
             ([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -233,7 +235,7 @@ export function AnalyticsPage() {
       <ExecutionOverview metrics={metrics} />
 
       <div className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
-        <WeeklyChart tasks={scoped} endDate={to || undefined} />
+        <WeeklyChart tasks={filtered} startDate={from || undefined} endDate={to || undefined} />
 
         <div className="rounded-[20px] border bg-card p-5">
           <h2 className="text-base font-semibold">
