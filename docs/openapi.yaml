@@ -1,0 +1,5452 @@
+openapi: 3.0.3
+info:
+  title: Hokimiyat API
+  version: 1.0.0
+  description: 'Qorako''l tuman hokimligi topshiriqlarni boshqarish markazi uchun
+    REST API. Avtorizatsiya: veb — `POST /api/v1/auth/otp/request/` (telefon) va `POST
+    /api/v1/auth/otp/verify/` (SMS kod); Telegram Mini App — `POST /api/v1/auth/telegram/`
+    (initData). Olingan `access` tokenni `Authorization: Bearer <access>` sarlavhasida
+    yuboring.'
+paths:
+  /api/v1/audit/:
+    get:
+      operationId: audit_list
+      description: Audit jurnali (faqat o'qish). O'rinbosar faqat o'z yo'nalishini
+        ko'radi.
+      parameters:
+      - in: query
+        name: actor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - AUTH
+          - DELEGATION
+          - DOCUMENT
+          - GROUP
+          - MAHALLA
+          - SETTINGS
+          - SIGNATURE
+          - TASK
+          - USER
+        description: |-
+          * `TASK` - Topshiriq
+          * `DOCUMENT` - Hujjat
+          * `SIGNATURE` - Imzo
+          * `USER` - Foydalanuvchi
+          * `GROUP` - Guruh
+          * `MAHALLA` - Mahalla
+          * `DELEGATION` - Vakolat
+          * `SETTINGS` - Sozlamalar
+          * `AUTH` - Avtorizatsiya
+      - in: query
+        name: channel
+        schema:
+          type: string
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: occurred_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: occurred_to
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: task
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEntryList'
+          description: ''
+  /api/v1/audit/{id}/:
+    get:
+      operationId: audit_retrieve
+      description: Audit jurnali (faqat o'qish). O'rinbosar faqat o'z yo'nalishini
+        ko'radi.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Audit yozuvi.
+        required: true
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntry'
+          description: ''
+  /api/v1/auth/change-password/:
+    post:
+      operationId: auth_change_password_create
+      summary: Parolni o'zgartirish
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Parol o'zgartirildi
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      summary: Login + parol (faqat AUTH_PASSWORD_LOGIN_ENABLED=true bo'lsa)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      summary: Logout (refresh tokenni bekor qilish)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '205':
+          description: Refresh token bekor qilindi
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      summary: Joriy foydalanuvchi
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+    patch:
+      operationId: auth_me_partial_update
+      summary: Profilni tahrirlash
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/auth/otp/request/:
+    post:
+      operationId: auth_otp_request_create
+      description: Raqam tizimdagi faol xodimga tegishli bo'lsa, Eskiz orqali bir
+        martalik kod yuboriladi. Javob raqam ro'yxatda bor-yo'qligidan qat'i nazar
+        bir xil bo'ladi.
+      summary: 'Web login 1-qadam: telefon raqamga SMS kod yuborish'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OtpRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OtpRequestRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpRequestResponse'
+          description: ''
+  /api/v1/auth/otp/verify/:
+    post:
+      operationId: auth_otp_verify_create
+      summary: 'Web login 2-qadam: SMS kodni tasdiqlash va JWT olish'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      summary: Access tokenni yangilash
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/auth/telegram/:
+    post:
+      operationId: auth_telegram_create
+      description: Mini ilova `Telegram.WebApp.initData` qatorini yuboradi. Imzo bot
+        tokeni bilan tekshiriladi va Telegram ID ga bog'langan xodim profili uchun
+        JWT qaytariladi. Bog'lanmagan bo'lsa 403 `telegram_not_linked` — foydalanuvchi
+        botda telefon raqamini ulashishi kerak.
+      summary: Telegram Mini App orqali login (initData)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramLoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/telegram/link/:
+    post:
+      operationId: auth_telegram_link_create
+      description: Bot foydalanuvchidan `request_contact` tugmasi orqali raqam oladi
+        va faqat `contact.user_id == from.id` bo'lganda (ya'ni o'z raqami) shu endpointni
+        chaqiradi.
+      summary: 'Bot: Telegram hisobini telefon raqam orqali xodimga bog''lash (X-Bot-Secret)'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramLinkRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramLinkRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramLinkRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/verify/:
+    post:
+      operationId: auth_verify_create
+      description: |-
+        Takes a token and indicates if it is valid.  This view provides no
+        information about a token's fitness for a particular use.
+      summary: Tokenni tekshirish
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: No response body
+  /api/v1/dashboard/:
+    get:
+      operationId: dashboard_retrieve
+      description: Foydalanuvchiga ko'rinadigan topshiriqlar bo'yicha umumiy statistika.
+      summary: Dashboard statistikasi
+      tags:
+      - dashboard
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/delegations/:
+    get:
+      operationId: delegations_list
+      summary: Vakolatlar ro'yxati
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: owner
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: substitute
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - delegations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDelegationList'
+          description: ''
+    post:
+      operationId: delegations_create
+      summary: Vakolat berish (admin)
+      tags:
+      - delegations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DelegationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DelegationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+          description: ''
+  /api/v1/delegations/{id}/:
+    get:
+      operationId: delegations_retrieve
+      summary: Vakolat
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Vakolat berish.
+        required: true
+      tags:
+      - delegations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+          description: ''
+  /api/v1/delegations/{id}/revoke/:
+    post:
+      operationId: delegations_revoke_create
+      summary: Vakolatni bekor qilish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Vakolat berish.
+        required: true
+      tags:
+      - delegations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delegation'
+          description: ''
+  /api/v1/directions/:
+    get:
+      operationId: directions_list
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - directions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDirectionList'
+          description: ''
+    post:
+      operationId: directions_create
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      tags:
+      - directions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Direction'
+          description: ''
+  /api/v1/directions/{id}/:
+    get:
+      operationId: directions_retrieve
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Yo'nalish.
+        required: true
+      tags:
+      - directions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Direction'
+          description: ''
+    put:
+      operationId: directions_update
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Yo'nalish.
+        required: true
+      tags:
+      - directions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Direction'
+          description: ''
+    patch:
+      operationId: directions_partial_update
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Yo'nalish.
+        required: true
+      tags:
+      - directions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDirectionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDirectionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDirectionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Direction'
+          description: ''
+    delete:
+      operationId: directions_destroy
+      description: Yo'nalishlar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Yo'nalish.
+        required: true
+      tags:
+      - directions
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/extension-requests/:
+    get:
+      operationId: extension_requests_list
+      summary: Muddat uzaytirish so'rovlari
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - APPROVED
+          - DEPUTY_REVIEW
+          - FINAL_REVIEW
+          - REJECTED
+        description: |-
+          * `DEPUTY_REVIEW` - O'rinbosar ko'rib chiqmoqda
+          * `FINAL_REVIEW` - Yakuniy qaror kutilmoqda
+          * `APPROVED` - Tasdiqlandi
+          * `REJECTED` - Rad etildi
+      - in: query
+        name: task
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - extensions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExtensionRequestList'
+          description: ''
+    post:
+      operationId: extension_requests_create
+      summary: Muddat uzaytirish so'rovi yuborish
+      tags:
+      - extensions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtensionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExtensionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExtensionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionRequest'
+          description: ''
+  /api/v1/extension-requests/{id}/:
+    get:
+      operationId: extension_requests_retrieve
+      summary: Muddat so'rovi
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Muddat uzaytirish so'rovi.
+        required: true
+      tags:
+      - extensions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionRequest'
+          description: ''
+  /api/v1/extension-requests/{id}/decide/:
+    post:
+      operationId: extension_requests_decide_create
+      summary: Yakuniy qaror (tasdiqlash / rad etish)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Muddat uzaytirish so'rovi.
+        required: true
+      tags:
+      - extensions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtensionDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExtensionDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExtensionDecisionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionRequest'
+          description: ''
+  /api/v1/extension-requests/{id}/opinion/:
+    post:
+      operationId: extension_requests_opinion_create
+      summary: O'rinbosar fikri
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Muddat uzaytirish so'rovi.
+        required: true
+      tags:
+      - extensions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtensionOpinionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExtensionOpinionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExtensionOpinionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionRequest'
+          description: ''
+  /api/v1/files/{token}/:
+    get:
+      operationId: files_retrieve
+      summary: Imzolangan havola orqali faylni yuklab olish
+      parameters:
+      - in: query
+        name: download
+        schema:
+          type: boolean
+        description: true — saqlash oynasi bilan
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - documents
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/groups/:
+    get:
+      operationId: groups_list
+      description: Telegram ishchi guruhlari.
+      parameters:
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+          - PENDING
+        description: |-
+          * `ACTIVE` - Faol
+          * `PENDING` - Kutilmoqda
+          * `DISABLED` - O'chirilgan
+      tags:
+      - groups
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTelegramGroupList'
+          description: ''
+    post:
+      operationId: groups_create
+      description: Telegram ishchi guruhlari.
+      tags:
+      - groups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroup'
+          description: ''
+  /api/v1/groups/{id}/:
+    get:
+      operationId: groups_retrieve
+      description: Telegram ishchi guruhlari.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram guruh.
+        required: true
+      tags:
+      - groups
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroup'
+          description: ''
+    put:
+      operationId: groups_update
+      description: Telegram ishchi guruhlari.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram guruh.
+        required: true
+      tags:
+      - groups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TelegramGroupRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroup'
+          description: ''
+    patch:
+      operationId: groups_partial_update
+      description: Telegram ishchi guruhlari.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram guruh.
+        required: true
+      tags:
+      - groups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTelegramGroupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTelegramGroupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTelegramGroupRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramGroup'
+          description: ''
+    delete:
+      operationId: groups_destroy
+      description: Telegram ishchi guruhlari.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram guruh.
+        required: true
+      tags:
+      - groups
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/health/:
+    get:
+      operationId: health_retrieve
+      summary: Holat tekshiruvi
+      tags:
+      - system
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/inbox/:
+    get:
+      operationId: inbox_list
+      summary: Tasniflanmagan hujjatlar
+      parameters:
+      - in: query
+        name: attached
+        schema:
+          type: boolean
+        description: true — biriktirilganlar ham ko'rsatiladi
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - inbox
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInboxDocumentList'
+          description: ''
+  /api/v1/inbox/{id}/:
+    get:
+      operationId: inbox_retrieve
+      summary: Tasniflanmagan hujjat
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Tasniflanmagan hujjat.
+        required: true
+      tags:
+      - inbox
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxDocument'
+          description: ''
+  /api/v1/inbox/{id}/attach/:
+    post:
+      operationId: inbox_attach_create
+      summary: Hujjatni topshiriqqa biriktirish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Tasniflanmagan hujjat.
+        required: true
+      tags:
+      - inbox
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxAttachRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InboxAttachRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InboxAttachRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDocument'
+          description: ''
+  /api/v1/inbox/receive/:
+    post:
+      operationId: inbox_receive_create
+      summary: Telegram botdan hujjat qabul qilish (X-Bot-Secret)
+      tags:
+      - inbox
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InboxReceiveRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxDocument'
+          description: ''
+  /api/v1/mahallas/:
+    get:
+      operationId: mahallas_list
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: manager
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - mahallas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMahallaList'
+          description: ''
+    post:
+      operationId: mahallas_create
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      tags:
+      - mahallas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mahalla'
+          description: ''
+  /api/v1/mahallas/{id}/:
+    get:
+      operationId: mahallas_retrieve
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Mahalla.
+        required: true
+      tags:
+      - mahallas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mahalla'
+          description: ''
+    put:
+      operationId: mahallas_update
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Mahalla.
+        required: true
+      tags:
+      - mahallas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MahallaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mahalla'
+          description: ''
+    patch:
+      operationId: mahallas_partial_update
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Mahalla.
+        required: true
+      tags:
+      - mahallas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMahallaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMahallaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMahallaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mahalla'
+          description: ''
+    delete:
+      operationId: mahallas_destroy
+      description: Mahallalar. O'qish — barcha foydalanuvchilar; yozish — administrator.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Mahalla.
+        required: true
+      tags:
+      - mahallas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/registration-requests/:
+    get:
+      operationId: registration_requests_list
+      summary: Telegram ro'yxatdan o'tish so'rovlari
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - APPROVED
+          - PENDING
+          - REJECTED
+        description: |-
+          * `PENDING` - Kutilmoqda
+          * `APPROVED` - Tasdiqlandi
+          * `REJECTED` - Rad etildi
+      tags:
+      - registration
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRegistrationRequestList'
+          description: ''
+    post:
+      operationId: registration_requests_create
+      summary: Telegram botdan so'rov yuborish (X-Bot-Secret sarlavhasi bilan)
+      tags:
+      - registration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequestRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationRequest'
+          description: ''
+  /api/v1/registration-requests/{id}/:
+    get:
+      operationId: registration_requests_retrieve
+      summary: So'rov
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram ro'yxatdan o'tish so'rovi.
+        required: true
+      tags:
+      - registration
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationRequest'
+          description: ''
+  /api/v1/registration-requests/{id}/approve/:
+    post:
+      operationId: registration_requests_approve_create
+      summary: So'rovni tasdiqlash va xodimga bog'lash
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram ro'yxatdan o'tish so'rovi.
+        required: true
+      tags:
+      - registration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationApproveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationApproveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationApproveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationRequest'
+          description: ''
+  /api/v1/registration-requests/{id}/reject/:
+    post:
+      operationId: registration_requests_reject_create
+      summary: So'rovni rad etish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Telegram ro'yxatdan o'tish so'rovi.
+        required: true
+      tags:
+      - registration
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationRequest'
+          description: ''
+  /api/v1/roles/:
+    get:
+      operationId: roles_retrieve
+      description: Rollar va ularning ruxsatlari matritsasi.
+      summary: Rollar va ruxsatlar
+      tags:
+      - settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/settings/:
+    get:
+      operationId: settings_retrieve
+      description: 'Platforma sozlamalari: o''qish — hamma; o''zgartirish — administrator.'
+      summary: Sozlamalarni olish
+      tags:
+      - settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSettings'
+          description: ''
+    put:
+      operationId: settings_update
+      description: 'Platforma sozlamalari: o''qish — hamma; o''zgartirish — administrator.'
+      summary: Sozlamalarni saqlash
+      tags:
+      - settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformSettingsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSettings'
+          description: ''
+    patch:
+      operationId: settings_partial_update
+      description: 'Platforma sozlamalari: o''qish — hamma; o''zgartirish — administrator.'
+      summary: Sozlamalarni qisman yangilash
+      tags:
+      - settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformSettingsRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSettings'
+          description: ''
+  /api/v1/tasks/:
+    get:
+      operationId: tasks_list
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriqlar ro'yxati
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+        description: Mening navbatimdagi topshiriqlar
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: creator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: executor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: full
+        schema:
+          type: boolean
+        description: true — har bir topshiriq to'liq (hujjatlar, imzolar, tarix)
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_extended
+        schema:
+          type: boolean
+      - in: query
+        name: is_mayor_task
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requirement
+        schema:
+          type: string
+          enum:
+          - DOCUMENT
+          - EXCEL
+          - LIVE_PHOTO
+          - PHOTO
+          - SIGNED_PDF
+          - TEXT_ONLY
+        description: |-
+          * `EXCEL` - Excel jadval
+          * `SIGNED_PDF` - Imzolangan PDF
+          * `PHOTO` - Foto
+          * `LIVE_PHOTO` - Jonli kamera fotosi
+          * `DOCUMENT` - Hujjat
+          * `TEXT_ONLY` - Faqat matn
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - CANCELLED
+            - COMPLETED
+            - DEPUTY_REVIEW
+            - FINAL_REVIEW
+            - IN_PROGRESS
+            - NEW
+            - RETURNED
+        description: |-
+          * `NEW` - Yangi
+          * `IN_PROGRESS` - Ijroda
+          * `DEPUTY_REVIEW` - Zam imzosida
+          * `FINAL_REVIEW` - Yakuniy imzoda
+          * `COMPLETED` - Bajarildi
+          * `RETURNED` - Qaytarildi
+          * `CANCELLED` - Bekor qilindi
+        explode: true
+        style: form
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTaskListList'
+          description: ''
+    post:
+      operationId: tasks_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriq yaratish
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/:
+    get:
+      operationId: tasks_retrieve
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriq tafsilotlari
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/accept/:
+    post:
+      operationId: tasks_accept_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriqni qabul qilish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/cancel/:
+    post:
+      operationId: tasks_cancel_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Bekor qilish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/change-deadline/:
+    post:
+      operationId: tasks_change_deadline_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Ijro muddatini o'zgartirish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeDeadlineRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangeDeadlineRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangeDeadlineRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/comments/:
+    get:
+      operationId: tasks_comments_list
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Izohlar
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+        description: Mening navbatimdagi topshiriqlar
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: creator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: executor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      - in: query
+        name: is_extended
+        schema:
+          type: boolean
+      - in: query
+        name: is_mayor_task
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requirement
+        schema:
+          type: string
+          enum:
+          - DOCUMENT
+          - EXCEL
+          - LIVE_PHOTO
+          - PHOTO
+          - SIGNED_PDF
+          - TEXT_ONLY
+        description: |-
+          * `EXCEL` - Excel jadval
+          * `SIGNED_PDF` - Imzolangan PDF
+          * `PHOTO` - Foto
+          * `LIVE_PHOTO` - Jonli kamera fotosi
+          * `DOCUMENT` - Hujjat
+          * `TEXT_ONLY` - Faqat matn
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - CANCELLED
+            - COMPLETED
+            - DEPUTY_REVIEW
+            - FINAL_REVIEW
+            - IN_PROGRESS
+            - NEW
+            - RETURNED
+        description: |-
+          * `NEW` - Yangi
+          * `IN_PROGRESS` - Ijroda
+          * `DEPUTY_REVIEW` - Zam imzosida
+          * `FINAL_REVIEW` - Yakuniy imzoda
+          * `COMPLETED` - Bajarildi
+          * `RETURNED` - Qaytarildi
+          * `CANCELLED` - Bekor qilindi
+        explode: true
+        style: form
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTaskCommentList'
+          description: ''
+    post:
+      operationId: tasks_comments_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Izoh qo'shish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskComment'
+          description: ''
+  /api/v1/tasks/{id}/documents/:
+    get:
+      operationId: tasks_documents_list
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriq hujjatlari
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+        description: Mening navbatimdagi topshiriqlar
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: creator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: executor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      - in: query
+        name: is_extended
+        schema:
+          type: boolean
+      - in: query
+        name: is_mayor_task
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requirement
+        schema:
+          type: string
+          enum:
+          - DOCUMENT
+          - EXCEL
+          - LIVE_PHOTO
+          - PHOTO
+          - SIGNED_PDF
+          - TEXT_ONLY
+        description: |-
+          * `EXCEL` - Excel jadval
+          * `SIGNED_PDF` - Imzolangan PDF
+          * `PHOTO` - Foto
+          * `LIVE_PHOTO` - Jonli kamera fotosi
+          * `DOCUMENT` - Hujjat
+          * `TEXT_ONLY` - Faqat matn
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - CANCELLED
+            - COMPLETED
+            - DEPUTY_REVIEW
+            - FINAL_REVIEW
+            - IN_PROGRESS
+            - NEW
+            - RETURNED
+        description: |-
+          * `NEW` - Yangi
+          * `IN_PROGRESS` - Ijroda
+          * `DEPUTY_REVIEW` - Zam imzosida
+          * `FINAL_REVIEW` - Yakuniy imzoda
+          * `COMPLETED` - Bajarildi
+          * `RETURNED` - Qaytarildi
+          * `CANCELLED` - Bekor qilindi
+        explode: true
+        style: form
+      tags:
+      - documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTaskDocumentList'
+          description: ''
+    post:
+      operationId: tasks_documents_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Hujjat yuklash (multipart/form-data)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDocument'
+          description: ''
+  /api/v1/tasks/{id}/documents/{document_id}/view/:
+    post:
+      operationId: tasks_documents_view_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Hujjat ko'rildi deb belgilash
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDocument'
+          description: ''
+  /api/v1/tasks/{id}/extension-requests/:
+    get:
+      operationId: tasks_extension_requests_list
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Topshiriq bo'yicha muddat so'rovlari
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+        description: Mening navbatimdagi topshiriqlar
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: creator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: executor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      - in: query
+        name: is_extended
+        schema:
+          type: boolean
+      - in: query
+        name: is_mayor_task
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requirement
+        schema:
+          type: string
+          enum:
+          - DOCUMENT
+          - EXCEL
+          - LIVE_PHOTO
+          - PHOTO
+          - SIGNED_PDF
+          - TEXT_ONLY
+        description: |-
+          * `EXCEL` - Excel jadval
+          * `SIGNED_PDF` - Imzolangan PDF
+          * `PHOTO` - Foto
+          * `LIVE_PHOTO` - Jonli kamera fotosi
+          * `DOCUMENT` - Hujjat
+          * `TEXT_ONLY` - Faqat matn
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - CANCELLED
+            - COMPLETED
+            - DEPUTY_REVIEW
+            - FINAL_REVIEW
+            - IN_PROGRESS
+            - NEW
+            - RETURNED
+        description: |-
+          * `NEW` - Yangi
+          * `IN_PROGRESS` - Ijroda
+          * `DEPUTY_REVIEW` - Zam imzosida
+          * `FINAL_REVIEW` - Yakuniy imzoda
+          * `COMPLETED` - Bajarildi
+          * `RETURNED` - Qaytarildi
+          * `CANCELLED` - Bekor qilindi
+        explode: true
+        style: form
+      tags:
+      - extensions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExtensionRequestList'
+          description: ''
+  /api/v1/tasks/{id}/return/:
+    post:
+      operationId: tasks_return_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Tuzatish uchun qaytarish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/sign/:
+    post:
+      operationId: tasks_sign_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Imzolash (birinchi yoki yakuniy)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/{id}/submit/:
+    post:
+      operationId: tasks_submit_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Hisobotni topshirish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Topshiriq.
+        required: true
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitReportRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitReportRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubmitReportRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          description: ''
+  /api/v1/tasks/bulk-sign/:
+    post:
+      operationId: tasks_bulk_sign_create
+      description: Topshiriqlar va ularning ish jarayoni (qabul, hisobot, imzo, qaytarish,
+        bekor qilish).
+      summary: Ommaviy yakuniy imzolash
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+        description: Mening navbatimdagi topshiriqlar
+      - in: query
+        name: created_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: creator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: executor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: group
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_extended
+        schema:
+          type: boolean
+      - in: query
+        name: is_mayor_task
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requirement
+        schema:
+          type: string
+          enum:
+          - DOCUMENT
+          - EXCEL
+          - LIVE_PHOTO
+          - PHOTO
+          - SIGNED_PDF
+          - TEXT_ONLY
+        description: |-
+          * `EXCEL` - Excel jadval
+          * `SIGNED_PDF` - Imzolangan PDF
+          * `PHOTO` - Foto
+          * `LIVE_PHOTO` - Jonli kamera fotosi
+          * `DOCUMENT` - Hujjat
+          * `TEXT_ONLY` - Faqat matn
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - CANCELLED
+            - COMPLETED
+            - DEPUTY_REVIEW
+            - FINAL_REVIEW
+            - IN_PROGRESS
+            - NEW
+            - RETURNED
+        description: |-
+          * `NEW` - Yangi
+          * `IN_PROGRESS` - Ijroda
+          * `DEPUTY_REVIEW` - Zam imzosida
+          * `FINAL_REVIEW` - Yakuniy imzoda
+          * `COMPLETED` - Bajarildi
+          * `RETURNED` - Qaytarildi
+          * `CANCELLED` - Bekor qilindi
+        explode: true
+        style: form
+      tags:
+      - tasks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkSignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkSignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkSignRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTaskListList'
+          description: ''
+  /api/v1/users/:
+    get:
+      operationId: users_list
+      summary: Xodimlar ro'yxati
+      parameters:
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - ADMIN
+          - DEPUTY
+          - EXECUTOR
+          - FINAL_SIGNER
+          - MAYOR
+        description: |-
+          * `MAYOR` - Hokim
+          * `FINAL_SIGNER` - Yakuniy imzochi
+          * `DEPUTY` - Hokim o'rinbosari
+          * `EXECUTOR` - Ijrochi
+          * `ADMIN` - Administrator
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+          description: ''
+    post:
+      operationId: users_create
+      summary: Xodim qo'shish
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/users/{id}/:
+    get:
+      operationId: users_retrieve
+      summary: Xodim ma'lumotlari
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Xodim.
+        required: true
+      tags:
+      - users
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    put:
+      operationId: users_update
+      summary: Xodimni tahrirlash
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Xodim.
+        required: true
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: users_partial_update
+      summary: Xodimni qisman tahrirlash
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Xodim.
+        required: true
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    delete:
+      operationId: users_destroy
+      summary: Xodimni faolsizlantirish (soft delete)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Xodim.
+        required: true
+      tags:
+      - users
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/users/{id}/set-password/:
+    post:
+      operationId: users_set_password_create
+      summary: Xodimga parol o'rnatish (admin)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Xodim.
+        required: true
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetPasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Parol o'rnatildi
+  /api/v1/users/import/:
+    post:
+      operationId: users_import_create
+      summary: Xodimlarni ommaviy import qilish
+      parameters:
+      - in: query
+        name: direction
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: mahalla
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - ADMIN
+          - DEPUTY
+          - EXECUTOR
+          - FINAL_SIGNER
+          - MAYOR
+        description: |-
+          * `MAYOR` - Hokim
+          * `FINAL_SIGNER` - Yakuniy imzochi
+          * `DEPUTY` - Hokim o'rinbosari
+          * `EXECUTOR` - Ijrochi
+          * `ADMIN` - Administrator
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserImportRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserImportRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserImportRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+          description: ''
+components:
+  schemas:
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_name:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        channel:
+          type: string
+          readOnly: true
+        task:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        task_number:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_name
+      - category
+      - channel
+      - description
+      - direction
+      - from_status
+      - id
+      - occurred_at
+      - reference
+      - task
+      - task_number
+      - to_status
+    BulkSignRequest:
+      type: object
+      properties:
+        task_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+      required:
+      - task_ids
+    CategoryEnum:
+      enum:
+      - TASK
+      - DOCUMENT
+      - SIGNATURE
+      - USER
+      - GROUP
+      - MAHALLA
+      - DELEGATION
+      - SETTINGS
+      - AUTH
+      type: string
+      description: |-
+        * `TASK` - Topshiriq
+        * `DOCUMENT` - Hujjat
+        * `SIGNATURE` - Imzo
+        * `USER` - Foydalanuvchi
+        * `GROUP` - Guruh
+        * `MAHALLA` - Mahalla
+        * `DELEGATION` - Vakolat
+        * `SETTINGS` - Sozlamalar
+        * `AUTH` - Avtorizatsiya
+    ChangeDeadlineRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+        due_at:
+          type: string
+          format: date-time
+      required:
+      - due_at
+    ChangePasswordRequest:
+      type: object
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - new_password
+      - old_password
+    CommentCreateRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+      required:
+      - text
+    DelayStageEnum:
+      enum:
+      - ACCEPTANCE
+      - EXECUTION
+      - DEPUTY
+      - FINAL
+      type: string
+      description: |-
+        * `ACCEPTANCE` - Qabul qilish
+        * `EXECUTION` - Ijro
+        * `DEPUTY` - Zam imzosi
+        * `FINAL` - Yakuniy imzo
+    Delegation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        owner:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+          readOnly: true
+        substitute:
+          type: string
+          format: uuid
+        substitute_name:
+          type: string
+          readOnly: true
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_active:
+          type: boolean
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - created_by_name
+      - end
+      - id
+      - is_active
+      - owner
+      - owner_name
+      - reason
+      - revoked_at
+      - start
+      - substitute
+      - substitute_name
+    DelegationRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        substitute:
+          type: string
+          format: uuid
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - end
+      - owner
+      - reason
+      - start
+      - substitute
+    Direction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 255
+        deputy:
+          type: string
+          format: uuid
+          nullable: true
+        deputy_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - deputy_name
+      - id
+      - name
+      - updated_at
+    DirectionRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        deputy:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - code
+      - name
+    DocumentChannelEnum:
+      enum:
+      - TELEGRAM
+      - WEB
+      - TABLET
+      type: string
+      description: |-
+        * `TELEGRAM` - Telegram
+        * `WEB` - Veb
+        * `TABLET` - Planshet
+    DocumentRequirementEnum:
+      enum:
+      - EXCEL
+      - SIGNED_PDF
+      - PHOTO
+      - LIVE_PHOTO
+      - DOCUMENT
+      - TEXT_ONLY
+      type: string
+      description: |-
+        * `EXCEL` - Excel jadval
+        * `SIGNED_PDF` - Imzolangan PDF
+        * `PHOTO` - Foto
+        * `LIVE_PHOTO` - Jonli kamera fotosi
+        * `DOCUMENT` - Hujjat
+        * `TEXT_ONLY` - Faqat matn
+    DocumentUploadChannelEnum:
+      enum:
+      - WEB
+      - TABLET
+      type: string
+      description: |-
+        * `WEB` - WEB
+        * `TABLET` - TABLET
+    DocumentUploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        original_file:
+          type: string
+          format: binary
+          description: Suv belgisisiz asl surat (jonli kamera uchun)
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/DocumentUploadChannelEnum'
+          default: WEB
+        live_photo:
+          type: boolean
+          default: false
+        captured_at:
+          type: string
+          format: date-time
+          nullable: true
+        capture_location:
+          type: string
+          default: ''
+      required:
+      - file
+    ExtensionCreateRequest:
+      type: object
+      properties:
+        task:
+          type: string
+          format: uuid
+        requested_due_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - reason
+      - requested_due_at
+      - task
+    ExtensionDecisionRequest:
+      type: object
+      properties:
+        approved:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - approved
+      - reason
+    ExtensionOpinionRequest:
+      type: object
+      properties:
+        opinion:
+          type: string
+          minLength: 1
+      required:
+      - opinion
+    ExtensionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        task:
+          type: string
+          format: uuid
+          readOnly: true
+        task_number:
+          type: string
+          readOnly: true
+        task_title:
+          type: string
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_name:
+          type: string
+          readOnly: true
+        original_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        requested_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExtensionStatusEnum'
+          readOnly: true
+        deputy:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        deputy_name:
+          type: string
+          readOnly: true
+        deputy_opinion:
+          type: string
+          readOnly: true
+        deputy_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        decision_by_name:
+          type: string
+          readOnly: true
+        decision_reason:
+          type: string
+          readOnly: true
+        decision_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - decision_at
+      - decision_by
+      - decision_by_name
+      - decision_reason
+      - deputy
+      - deputy_at
+      - deputy_name
+      - deputy_opinion
+      - id
+      - original_due_at
+      - reason
+      - requested_by
+      - requested_by_name
+      - requested_due_at
+      - status
+      - task
+      - task_number
+      - task_title
+    ExtensionStatusEnum:
+      enum:
+      - DEPUTY_REVIEW
+      - FINAL_REVIEW
+      - APPROVED
+      - REJECTED
+      type: string
+      description: |-
+        * `DEPUTY_REVIEW` - O'rinbosar ko'rib chiqmoqda
+        * `FINAL_REVIEW` - Yakuniy qaror kutilmoqda
+        * `APPROVED` - Tasdiqlandi
+        * `REJECTED` - Rad etildi
+    GroupStatusEnum:
+      enum:
+      - ACTIVE
+      - PENDING
+      - DISABLED
+      type: string
+      description: |-
+        * `ACTIVE` - Faol
+        * `PENDING` - Kutilmoqda
+        * `DISABLED` - O'chirilgan
+    InboxAttachRequest:
+      type: object
+      properties:
+        task:
+          type: string
+          format: uuid
+      required:
+      - task
+    InboxDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+        checksum:
+          type: string
+          readOnly: true
+        sender_name:
+          type: string
+          readOnly: true
+        sender_telegram_id:
+          type: string
+          readOnly: true
+        group:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        group_name:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          format: uuid
+          readOnly: true
+        direction_name:
+          type: string
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+          readOnly: true
+        attached_task:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        attached_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        url:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - attached_at
+      - attached_task
+      - checksum
+      - direction
+      - direction_name
+      - group
+      - group_name
+      - id
+      - mime_type
+      - name
+      - received_at
+      - sender_name
+      - sender_telegram_id
+      - size
+      - url
+    InboxReceiveRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        sender_name:
+          type: string
+          minLength: 1
+        sender_telegram_id:
+          type: string
+          default: ''
+        group_telegram_id:
+          type: string
+          default: ''
+        direction:
+          type: string
+          format: uuid
+      required:
+      - file
+      - sender_name
+    LoginRequest:
+      type: object
+      description: 'JWT login: returns access/refresh tokens and the current user
+        profile.'
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    LoginResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/Me'
+      required:
+      - access
+      - refresh
+      - user
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Mahalla:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        active:
+          type: boolean
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        manager_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - manager_name
+      - name
+      - updated_at
+    MahallaRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        active:
+          type: boolean
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - name
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        full_name:
+          type: string
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        direction_name:
+          type: string
+          readOnly: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla_name:
+          type: string
+          readOnly: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Oxirgi kirish
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        acting_for:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - acting_for
+      - date_joined
+      - direction_name
+      - full_name
+      - id
+      - last_login
+      - mahalla_name
+      - permissions
+      - username
+    OtpRequestRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+      required:
+      - phone
+    OtpRequestResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        phone:
+          type: string
+          description: Niqoblangan raqam
+        expires_in:
+          type: integer
+          description: Kod amal qilish muddati (soniya)
+        resend_in:
+          type: integer
+          description: Qayta so'rashgacha kutish (soniya)
+      required:
+      - detail
+      - expires_in
+      - phone
+      - resend_in
+    OtpVerifyRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        code:
+          type: string
+          minLength: 1
+          description: SMS orqali kelgan kod
+          pattern: ^\d{4,8}$
+      required:
+      - code
+      - phone
+    PaginatedAuditEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    PaginatedDelegationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delegation'
+    PaginatedDirectionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Direction'
+    PaginatedExtensionRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionRequest'
+    PaginatedInboxDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxDocument'
+    PaginatedMahallaList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mahalla'
+    PaginatedRegistrationRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationRequest'
+    PaginatedTaskCommentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskComment'
+    PaginatedTaskDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDocument'
+    PaginatedTaskListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskList'
+    PaginatedTelegramGroupList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramGroup'
+    PaginatedUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    PatchedDirectionRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        deputy:
+          type: string
+          format: uuid
+          nullable: true
+    PatchedMahallaRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        active:
+          type: boolean
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+    PatchedMeUpdateRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    PatchedPlatformSettingsRequest:
+      type: object
+      properties:
+        working_days:
+          type: array
+          items:
+            type: integer
+            maximum: 7
+            minimum: 1
+        holidays:
+          type: array
+          items:
+            type: string
+            format: date
+        file_limit_mb:
+          type: integer
+          maximum: 100
+          minimum: 1
+        reminder_enabled:
+          type: boolean
+        morning_report:
+          type: boolean
+        reminder_time:
+          type: string
+          format: time
+        report_time:
+          type: string
+          format: time
+    PatchedTelegramGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        telegram_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/GroupStatusEnum'
+    PatchedUserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+    PlatformSettings:
+      type: object
+      properties:
+        working_days:
+          type: array
+          items:
+            type: integer
+            maximum: 7
+            minimum: 1
+        holidays:
+          type: array
+          items:
+            type: string
+            format: date
+        file_limit_mb:
+          type: integer
+          maximum: 100
+          minimum: 1
+        reminder_enabled:
+          type: boolean
+        morning_report:
+          type: boolean
+        reminder_time:
+          type: string
+          format: time
+        report_time:
+          type: string
+          format: time
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - updated_at
+      - working_days
+    PlatformSettingsRequest:
+      type: object
+      properties:
+        working_days:
+          type: array
+          items:
+            type: integer
+            maximum: 7
+            minimum: 1
+        holidays:
+          type: array
+          items:
+            type: string
+            format: date
+        file_limit_mb:
+          type: integer
+          maximum: 100
+          minimum: 1
+        reminder_enabled:
+          type: boolean
+        morning_report:
+          type: boolean
+        reminder_time:
+          type: string
+          format: time
+        report_time:
+          type: string
+          format: time
+      required:
+      - working_days
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - reason
+    RegistrationApproveRequest:
+      type: object
+      properties:
+        employee:
+          type: string
+          format: uuid
+      required:
+      - employee
+    RegistrationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        telegram_id:
+          type: string
+          maxLength: 64
+        full_name:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RegistrationStatusEnum'
+          readOnly: true
+        employee:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        employee_name:
+          type: string
+          readOnly: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - employee
+      - employee_name
+      - full_name
+      - id
+      - phone
+      - processed_at
+      - status
+      - telegram_id
+    RegistrationRequestRequest:
+      type: object
+      properties:
+        telegram_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        phone:
+          type: string
+          minLength: 1
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+      required:
+      - full_name
+      - phone
+      - telegram_id
+    RegistrationStatusEnum:
+      enum:
+      - PENDING
+      - APPROVED
+      - REJECTED
+      type: string
+      description: |-
+        * `PENDING` - Kutilmoqda
+        * `APPROVED` - Tasdiqlandi
+        * `REJECTED` - Rad etildi
+    RoleEnum:
+      enum:
+      - MAYOR
+      - FINAL_SIGNER
+      - DEPUTY
+      - EXECUTOR
+      - ADMIN
+      type: string
+      description: |-
+        * `MAYOR` - Hokim
+        * `FINAL_SIGNER` - Yakuniy imzochi
+        * `DEPUTY` - Hokim o'rinbosari
+        * `EXECUTOR` - Ijrochi
+        * `ADMIN` - Administrator
+    ScanStatusEnum:
+      enum:
+      - PENDING
+      - SAFE
+      - REJECTED
+      type: string
+      description: |-
+        * `PENDING` - Tekshirilmoqda
+        * `SAFE` - Xavfsiz
+        * `REJECTED` - Rad etildi
+    SetPasswordRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+    Signature:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        signer:
+          type: string
+          format: uuid
+          readOnly: true
+        signer_name:
+          type: string
+          readOnly: true
+        on_behalf_of:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        on_behalf_of_name:
+          type: string
+          readOnly: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/SignatureStageEnum'
+          readOnly: true
+        round:
+          type: integer
+          readOnly: true
+        document_hashes:
+          readOnly: true
+        signed_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - document_hashes
+      - id
+      - on_behalf_of
+      - on_behalf_of_name
+      - round
+      - signed_at
+      - signer
+      - signer_name
+      - stage
+    SignatureStageEnum:
+      enum:
+      - DEPUTY
+      - FINAL
+      type: string
+      description: |-
+        * `DEPUTY` - Birinchi imzo
+        * `FINAL` - Yakuniy imzo
+    SubmitReportRequest:
+      type: object
+      properties:
+        report_text:
+          type: string
+          default: ''
+    TaskComment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        author:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        author_name:
+          type: string
+          readOnly: true
+        text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - author
+      - author_name
+      - created_at
+      - id
+      - text
+    TaskCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        description:
+          type: string
+          minLength: 1
+        direction:
+          type: string
+          format: uuid
+        executor:
+          type: string
+          format: uuid
+        group:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        due_at:
+          type: string
+          format: date-time
+        requirement:
+          $ref: '#/components/schemas/DocumentRequirementEnum'
+      required:
+      - description
+      - direction
+      - due_at
+      - executor
+      - requirement
+      - title
+    TaskDelay:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/DelayStageEnum'
+          readOnly: true
+        responsible:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        responsible_name:
+          type: string
+          readOnly: true
+        minutes:
+          type: integer
+          readOnly: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - minutes
+      - recorded_at
+      - responsible
+      - responsible_name
+      - stage
+    TaskDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        requirement:
+          allOf:
+          - $ref: '#/components/schemas/DocumentRequirementEnum'
+          readOnly: true
+        creator:
+          type: string
+          format: uuid
+          readOnly: true
+        creator_name:
+          type: string
+          readOnly: true
+        executor:
+          type: string
+          format: uuid
+          readOnly: true
+        executor_name:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          format: uuid
+          readOnly: true
+        direction_name:
+          type: string
+          readOnly: true
+        mahalla:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        mahalla_name:
+          type: string
+          readOnly: true
+        group:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        group_name:
+          type: string
+          readOnly: true
+        approval_round:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        original_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        stage_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_mayor_task:
+          type: boolean
+          readOnly: true
+        is_extended:
+          type: boolean
+          readOnly: true
+        has_document_problem:
+          type: boolean
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        documents_count:
+          type: integer
+          readOnly: true
+          default: 0
+        description:
+          type: string
+          readOnly: true
+        report_text:
+          type: string
+          readOnly: true
+        return_reason:
+          type: string
+          readOnly: true
+        cancellation_reason:
+          type: string
+          readOnly: true
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDocument'
+          readOnly: true
+        signatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/Signature'
+          readOnly: true
+        current_signatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/Signature'
+          readOnly: true
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEvent'
+          readOnly: true
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskComment'
+          readOnly: true
+        delays:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskDelay'
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - approval_round
+      - cancellation_reason
+      - comments
+      - completed_at
+      - created_at
+      - creator
+      - creator_name
+      - current_signatures
+      - delays
+      - description
+      - direction
+      - direction_name
+      - documents
+      - documents_count
+      - due_at
+      - executor
+      - executor_name
+      - group
+      - group_name
+      - has_document_problem
+      - id
+      - is_extended
+      - is_mayor_task
+      - is_overdue
+      - mahalla
+      - mahalla_name
+      - number
+      - original_due_at
+      - report_text
+      - requirement
+      - return_reason
+      - signatures
+      - stage_due_at
+      - status
+      - timeline
+      - title
+      - updated_at
+    TaskDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        uploaded_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        uploaded_by_name:
+          type: string
+          readOnly: true
+        uploaded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/DocumentChannelEnum'
+          readOnly: true
+        checksum:
+          type: string
+          readOnly: true
+        scan_status:
+          allOf:
+          - $ref: '#/components/schemas/ScanStatusEnum'
+          readOnly: true
+        live_photo:
+          type: boolean
+          readOnly: true
+        captured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        capture_location:
+          type: string
+          readOnly: true
+        url:
+          type: string
+          nullable: true
+          readOnly: true
+        original_url:
+          type: string
+          nullable: true
+          readOnly: true
+        viewed_by:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
+        is_current:
+          type: boolean
+          readOnly: true
+      required:
+      - capture_location
+      - captured_at
+      - channel
+      - checksum
+      - id
+      - is_current
+      - live_photo
+      - mime_type
+      - name
+      - original_url
+      - scan_status
+      - size
+      - uploaded_at
+      - uploaded_by
+      - uploaded_by_name
+      - url
+      - version
+      - viewed_by
+    TaskList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        requirement:
+          allOf:
+          - $ref: '#/components/schemas/DocumentRequirementEnum'
+          readOnly: true
+        creator:
+          type: string
+          format: uuid
+          readOnly: true
+        creator_name:
+          type: string
+          readOnly: true
+        executor:
+          type: string
+          format: uuid
+          readOnly: true
+        executor_name:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          format: uuid
+          readOnly: true
+        direction_name:
+          type: string
+          readOnly: true
+        mahalla:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        mahalla_name:
+          type: string
+          readOnly: true
+        group:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        group_name:
+          type: string
+          readOnly: true
+        approval_round:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        original_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        stage_due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_mayor_task:
+          type: boolean
+          readOnly: true
+        is_extended:
+          type: boolean
+          readOnly: true
+        has_document_problem:
+          type: boolean
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        documents_count:
+          type: integer
+          readOnly: true
+          default: 0
+      required:
+      - approval_round
+      - completed_at
+      - created_at
+      - creator
+      - creator_name
+      - direction
+      - direction_name
+      - documents_count
+      - due_at
+      - executor
+      - executor_name
+      - group
+      - group_name
+      - has_document_problem
+      - id
+      - is_extended
+      - is_mayor_task
+      - is_overdue
+      - mahalla
+      - mahalla_name
+      - number
+      - original_due_at
+      - requirement
+      - stage_due_at
+      - status
+      - title
+    TaskStatusEnum:
+      enum:
+      - NEW
+      - IN_PROGRESS
+      - DEPUTY_REVIEW
+      - FINAL_REVIEW
+      - COMPLETED
+      - RETURNED
+      - CANCELLED
+      type: string
+      description: |-
+        * `NEW` - Yangi
+        * `IN_PROGRESS` - Ijroda
+        * `DEPUTY_REVIEW` - Zam imzosida
+        * `FINAL_REVIEW` - Yakuniy imzoda
+        * `COMPLETED` - Bajarildi
+        * `RETURNED` - Qaytarildi
+        * `CANCELLED` - Bekor qilindi
+    TelegramGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        telegram_id:
+          type: string
+          maxLength: 64
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        direction_name:
+          type: string
+          readOnly: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla_name:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/GroupStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - direction_name
+      - id
+      - mahalla_name
+      - name
+      - telegram_id
+      - updated_at
+    TelegramGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        telegram_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/GroupStatusEnum'
+      required:
+      - name
+      - telegram_id
+    TelegramLinkRequest:
+      type: object
+      properties:
+        telegram_id:
+          type: string
+          minLength: 1
+          pattern: ^\d{1,20}$
+        phone:
+          type: string
+          minLength: 1
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+      required:
+      - phone
+      - telegram_id
+    TelegramLoginRequest:
+      type: object
+      properties:
+        init_data:
+          type: string
+          minLength: 1
+          description: Telegram.WebApp.initData qatori (o'zgartirilmagan holda)
+      required:
+      - init_data
+    TimelineEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_name:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        from_status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        to_status:
+          allOf:
+          - $ref: '#/components/schemas/TaskStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_name
+      - from_status
+      - id
+      - occurred_at
+      - reason
+      - to_status
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    TokenVerifyRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - token
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        full_name:
+          type: string
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        direction_name:
+          type: string
+          readOnly: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla_name:
+          type: string
+          readOnly: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Oxirgi kirish
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_joined
+      - direction_name
+      - full_name
+      - id
+      - last_login
+      - mahalla_name
+      - username
+    UserCreateRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Bo'sh qoldirilsa avtomatik yaratiladi
+          maxLength: 150
+          pattern: ^[\w.@+-]+$
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - full_name
+    UserImportItemRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Bo'sh qoldirilsa avtomatik yaratiladi
+          maxLength: 150
+          pattern: ^[\w.@+-]+$
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - full_name
+    UserImportRequest:
+      type: object
+      properties:
+        employees:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserImportItemRequest'
+      required:
+      - employees
+    UserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        position:
+          type: string
+          maxLength: 255
+        direction:
+          type: string
+          format: uuid
+          nullable: true
+        mahalla:
+          type: string
+          format: uuid
+          nullable: true
+        telegram_id:
+          type: string
+          nullable: true
+          maxLength: 64
+        phone:
+          type: string
+          description: 'Masalan: +998901234567'
+          maxLength: 32
+        active:
+          type: boolean
+      required:
+      - full_name
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
