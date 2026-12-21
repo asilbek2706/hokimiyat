@@ -1,3 +1,9 @@
+import { RolesPanel } from "./components/roles-panel";
+import {
+  ShieldCheck as RolesIcon,
+  SlidersHorizontal as GeneralSettingsIcon,
+} from "lucide-react";
+
 import { useState, type FormEvent } from "react";
 
 import {
@@ -403,7 +409,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
   );
 }
 
-export function ConnectedSettingsPage() {
+function GeneralSettingsPanel() {
   const { settings, updateSettings, replaceSettings } = useSettingsController();
 
   if (settings.isPending) {
@@ -442,5 +448,51 @@ export function ConnectedSettingsPage() {
       saving={updateSettings.isPending || replaceSettings.isPending}
       error={updateSettings.error || replaceSettings.error}
     />
+  );
+}
+
+
+export function ConnectedSettingsPage() {
+  const [activeTab, setActiveTab] =
+    useState<"general" | "roles">("general");
+
+  return (
+    <div className="min-w-0 space-y-5">
+      <div className="inline-flex max-w-full gap-1 rounded-[18px] border bg-card p-1.5">
+        <button
+          type="button"
+          aria-pressed={activeTab === "general"}
+          onClick={() => setActiveTab("general")}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[13px] px-3 text-sm font-medium transition sm:px-5 ${
+            activeTab === "general"
+              ? "bg-[#176b5f] text-white shadow-sm"
+              : "text-[#52716a] hover:bg-[#edf3ef]"
+          }`}
+        >
+          <GeneralSettingsIcon size={18} className="shrink-0" />
+          Umumiy sozlamalar
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={activeTab === "roles"}
+          onClick={() => setActiveTab("roles")}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[13px] px-3 text-sm font-medium transition sm:px-5 ${
+            activeTab === "roles"
+              ? "bg-[#176b5f] text-white shadow-sm"
+              : "text-[#52716a] hover:bg-[#edf3ef]"
+          }`}
+        >
+          <RolesIcon size={18} className="shrink-0" />
+          Rollar va ruxsatlar
+        </button>
+      </div>
+
+      <div hidden={activeTab !== "general"}>
+        <GeneralSettingsPanel />
+      </div>
+
+      {activeTab === "roles" && <RolesPanel />}
+    </div>
   );
 }
