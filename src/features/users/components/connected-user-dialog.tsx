@@ -1,3 +1,7 @@
+import { createEmployeeSchema } from "../schemas/employee.schema";
+import { FieldError } from "@/shared/components/forms/field-error";
+import { cn } from "@/shared/lib/utils";
+
 import { useState, type FormEvent } from "react";
 import { UserRound, Save, LoaderCircle, Landmark } from "lucide-react";
 
@@ -56,7 +60,50 @@ function UserForm({
     active: record?.active ?? true,
   });
 
-  const [validation, setValidation] = useState("");
+  const schema = createEmployeeSchema(Boolean(record));
+
+  type FieldName = keyof typeof form;
+
+  const [submitted, setSubmitted] = useState(false);
+
+  const [touched, setTouched] = useState<
+    Partial<Record<FieldName, boolean>>
+  >({});
+
+  const result = schema.safeParse(form);
+
+  const errors: Partial<Record<FieldName, string>> = {};
+
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const key = issue.path[0] as FieldName;
+
+      if (!errors[key]) {
+        errors[key] = issue.message;
+      }
+    }
+  }
+
+  function fieldError(key: FieldName) {
+    return submitted || touched[key]
+      ? errors[key]
+      : undefined;
+  }
+
+  function touch(key: FieldName) {
+    setTouched((previous) => ({
+      ...previous,
+      [key]: true,
+    }));
+  }
+
+  function fieldClass(key: FieldName) {
+    return cn(
+      inputClass,
+      fieldError(key) &&
+        "border-[#d97777] bg-[#fff8f7] focus:border-[#c64c4c] focus:ring-[#c64c4c]/10",
+    );
+  }
 
   const saving = createUser.isPending || updateUser.isPending;
   const isSelf = Boolean(record && record.id === currentUser?.id);
@@ -70,7 +117,7 @@ function UserForm({
       [key]: value,
     }));
 
-    setValidation("");
+    
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,18 +125,26 @@ function UserForm({
 
     if (saving) return;
 
-    if (!form.full_name.trim()) {
-      setValidation("Xodimning F.I.Sh. maydonini kiriting.");
-      return;
-    }
+    setSubmitted(true);
 
-    if (form.role === "DEPUTY" && !form.direction) {
-      setValidation("Hokim o'rinbosariga yo'nalish biriktiring.");
-      return;
-    }
+    if (!result.success) {
+      const first = result.error.issues[0]?.path[0];
 
-    if (record && !form.username.trim()) {
-      setValidation("Mavjud xodimning logini bo'sh bo'lmasligi kerak.");
+      if (typeof first === "string") {
+        requestAnimationFrame(() => {
+          const element = document.getElementById(
+            `employee-${first}`,
+          );
+
+          element?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+
+          element?.focus({ preventScroll: true });
+        });
+      }
+
       return;
     }
 
@@ -172,7 +227,7 @@ function UserForm({
         </>
       }
     >
-      <form id="connected-user-form" onSubmit={submit} className="space-y-6">
+      <form noValidate id="connected-user-form" onSubmit={submit} className="space-y-6">
         <div className="flex items-center gap-3 rounded-2xl bg-[#e8f0eb] p-4">
           <div className="rounded-2xl bg-[#173e3b] p-3 text-[#d4b574]">
             <UserRound size={23} />
@@ -192,11 +247,23 @@ function UserForm({
           {fields.map(([key, label, placeholder]) => (
             <label key={key} className="text-sm font-medium text-[#304943]">
               {label}
-              {key === "full_name" && " *"}
+              {(key === "full_name" || (key === "username" && record)) && (
+                <span className="ml-1 text-[#c64c4c]">*</span>
+              )}
 
               <input
-                className={inputClass}
+                id={`employee-${key}`}
+                name={key}
+                className={fieldClass(key)}
+                aria-invalid={Boolean(fieldError(key))}
+                aria-describedby={
+                  fieldError(key) ? `employee-error-${key}` : undefined
+                }
+                onBlur={() => touch(key)}
                 type={key === "phone" ? "tel" : "text"}
+                inputMode={
+                  key === "telegram_id" ? "numeric" : undefined
+                }
                 value={form[key]}
                 required={key === "full_name"}
                 maxLength={
@@ -210,7 +277,21 @@ function UserForm({
                 }
                 placeholder={placeholder}
                 disabled={saving}
-                onChange={(event) => change(key, event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  change(
+                    key,
+                    key === "phone"
+                      ? value.replace(/[\s()-]/g, "")
+                      : value,
+                  );
+                }}
+              />
+
+              <FieldError
+                id={`employee-error-${key}`}
+                message={fieldError(key)}
               />
             </label>
           ))}
@@ -243,7 +324,14 @@ function UserForm({
             <label className="text-sm font-medium text-[#304943]">
               Yo'nalish {form.role === "DEPUTY" && "*"}
               <OfficeSelect
-                className={inputClass}
+                id="employee-direction"
+                className={fieldClass("direction")}
+                aria-invalid={Boolean(fieldError("direction"))}
+                aria-describedby={
+                  fieldError("direction")
+                    ? "employee-error-direction"
+                    : undefined
+                }
                 value={form.direction}
                 disabled={saving || directions.isPending}
                 onChange={(event) => change("direction", event.target.value)}
@@ -256,6 +344,10 @@ function UserForm({
                   </option>
                 ))}
               </OfficeSelect>
+              <FieldError
+                id="employee-error-direction"
+                message={fieldError("direction")}
+              />
             </label>
 
             <label className="text-sm font-medium text-[#304943]">
@@ -303,11 +395,7 @@ function UserForm({
           </p>
         )}
 
-        {validation && (
-          <p role="alert" className="text-sm text-red-700">
-            {validation}
-          </p>
-        )}
+        
 
         <ApiValidationAlert
           error={
