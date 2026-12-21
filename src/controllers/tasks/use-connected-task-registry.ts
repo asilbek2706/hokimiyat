@@ -12,7 +12,8 @@ interface FullTaskResponse {
 }
 
 export function useConnectedTaskRegistry(
-  mode: "documents" | "approvals",
+  mode: "all" | "documents" | "approvals",
+  enabled = true,
 ) {
   const user = useSessionStore((state) => state.user);
 
@@ -20,12 +21,12 @@ export function useConnectedTaskRegistry(
     queryKey: [
       "tasks",
       "full-registry",
-      mode,
+      mode === "approvals" ? "approvals" : "documents",
       user?.id,
       user?.role,
     ],
 
-    enabled: Boolean(user),
+    enabled: enabled && Boolean(user),
     staleTime: 15_000,
 
     queryFn: async ({ signal }) => {
