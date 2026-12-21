@@ -1,8 +1,9 @@
+import axios from "axios";
 import { OfficeDialog } from "@/shared/components/overlays/office-dialog";
 import { OfficeSelect } from "@/shared/components/forms/office-select";
 import { OfficeInput } from "@/shared/components/forms/office-input";
 import { OfficeTextarea } from "@/shared/components/forms/office-textarea";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarClock, Plus, RefreshCw } from "lucide-react";
 import { useSessionStore } from "@/stores/auth/session.store";
 import {
@@ -34,7 +35,23 @@ function formatDate(value?: string | null) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Amal bajarilmadi.";
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const detail = error.response?.data?.detail;
+
+    if (!status) return "Server bilan bog'lanib bo'lmadi.";
+    if (status === 403) return "Ushbu amal uchun ruxsatingiz yo'q.";
+    if (status === 404) return "So'rov yoki topshiriq topilmadi.";
+
+    if (status === 400 && typeof detail === "string") {
+      return detail;
+    }
+
+    if (status === 400) return "Kiritilgan ma'lumotlarni tekshiring.";
+    if (status >= 500) return "Serverda xatolik yuz berdi.";
+  }
+
+  return "Amalni bajarib bo'lmadi. Qayta urinib ko'ring.";
 }
 
 export function ConnectedExtensionsPage() {
@@ -75,29 +92,74 @@ export function ConnectedExtensionsPage() {
   const canDecide =
     role === "FINAL_SIGNER" && item?.status === "FINAL_REVIEW";
 
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!creating && !selectedId) return;
+
+    const timer = window.setInterval(
+      () => setNow(Date.now()),
+      15000,
+    );
+
+    return () => window.clearInterval(timer);
+  }, [creating, selectedId]);
+
+  const selectedTask = tasks.data?.results.find(
+    (row) =>
+      row.id === taskId &&
+      ["IN_PROGRESS", "RETURNED"].includes(row.status ?? ""),
+  );
+
+  const requestedTime = dueAt
+    ? Date.parse(`${dueAt}+05:00`)
+    : Number.NaN;
+
+  const currentDeadline = selectedTask
+    ? Date.parse(selectedTask.due_at)
+    : Number.NaN;
+
+  const deadlineError =
+    !dueAt
+      ? ""
+      : !Number.isFinite(requestedTime)
+        ? "To'g'ri sana va vaqtni kiriting."
+        : requestedTime <= now
+          ? "Kelajakdagi sana va vaqtni tanlang."
+          : selectedTask && requestedTime <= currentDeadline
+            ? "Yangi muddat amaldagi muddatdan keyin bo'lishi kerak."
+            : "";
+
+  const canSendRequest =
+    canCreate &&
+    Boolean(selectedTask) &&
+    Number.isFinite(requestedTime) &&
+    Number.isFinite(currentDeadline) &&
+    !deadlineError &&
+    Boolean(reason.trim()) &&
+    !tasks.isFetching &&
+    !tasks.isError &&
+    !pending;
+
+  const requestedExpired = Boolean(
+    item && Date.parse(item.requested_due_at) <= now,
+  );
+
   async function createRequest() {
     setError("");
     setMessage("");
 
-    if (!canCreate || pending) return;
+    if (!canSendRequest || !selectedTask) return;
 
-    const task = tasks.data?.results.find((row) => row.id === taskId);
-    const timestamp = new Date(dueAt).getTime();
-
-    if (!task || !reason.trim() || !Number.isFinite(timestamp)) {
-      setError("Barcha maydonlarni to'ldiring.");
-      return;
-    }
-
-    if (timestamp <= Math.max(Date.now(), new Date(task.due_at).getTime())) {
-      setError("Yangi muddat amaldagi muddatdan keyin bo'lishi kerak.");
+    if (requestedTime <= Math.max(Date.now(), currentDeadline)) {
+      setError("Yangi muddatni qayta tanlang.");
       return;
     }
 
     try {
       await mutations.createExtension.mutateAsync({
         task: taskId,
-        requested_due_at: new Date(dueAt).toISOString(),
+        requested_due_at: new Date(requestedTime).toISOString(),
         reason: reason.trim(),
       });
 
@@ -117,6 +179,11 @@ export function ConnectedExtensionsPage() {
     setMessage("");
 
     if (!item || !actionReason.trim() || pending) return;
+
+    if (approved === true && Date.parse(item.requested_due_at) <= Date.now()) {
+      setError("So'ralgan muddat o'tib ketgan.");
+      return;
+    }
 
     try {
       if (approved === undefined && canOpinion) {
@@ -156,6 +223,11 @@ export function ConnectedExtensionsPage() {
         {canCreate && (
           <button
             onClick={() => {
+              setNow(Date.now());
+              setTaskId("");
+              setTaskPage(1);
+              setDueAt("");
+              setReason("");
               setCreating(true);
               setError("");
               setMessage("");
@@ -174,7 +246,7 @@ export function ConnectedExtensionsPage() {
         </div>
       )}
 
-      {error && (
+      {error && !creating && !selectedId && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
@@ -198,7 +270,7 @@ export function ConnectedExtensionsPage() {
               </button>
               <button
                 className="min-h-11 rounded-xl bg-primary px-5 text-sm font-medium text-white disabled:opacity-40"
-                disabled={pending || !taskId || !dueAt || !reason.trim()}
+                disabled={!canSendRequest}
                 onClick={() => void createRequest()}
               >
                 {pending ? "Yuborilmoqda..." : "So'rov yuborish"}
@@ -208,17 +280,21 @@ export function ConnectedExtensionsPage() {
         >
           <div className="space-y-5">
 <label className="block space-y-2 text-sm">
-            <span>Topshiriq</span>
+            <span>Topshiriq <span className="text-destructive">*</span></span>
             <OfficeSelect
               className={inputClass}
               value={taskId}
-              onChange={(event) => setTaskId(event.target.value)}
-              disabled={tasks.isLoading || pending}
+              onChange={(event) => {
+                setTaskId(event.target.value);
+                setDueAt("");
+                setError("");
+              }}
+              disabled={tasks.isFetching || tasks.isError || pending}
             >
               <option value="">Topshiriqni tanlang</option>
               {tasks.data?.results
                 .filter((task) =>
-                  ["NEW", "IN_PROGRESS", "RETURNED"].includes(task.status ?? "")
+                  ["IN_PROGRESS", "RETURNED"].includes(task.status ?? "")
                 )
                 .map((task) => (
                   <option key={task.id} value={task.id}>
@@ -260,24 +336,60 @@ export function ConnectedExtensionsPage() {
 
           <label className="block space-y-2 text-sm">
             
-            <OfficeInput label="Yangi muddat"
+            {selectedTask && (
+              <div className="mb-4 rounded-2xl border border-[#d4e4da] bg-[#edf5ef] p-4">
+                <p className="text-xs text-muted-foreground">
+                  Amaldagi ijro muddati
+                </p>
+                <p className="mt-1 text-sm font-semibold text-primary">
+                  {formatDate(selectedTask.due_at)}
+                </p>
+              </div>
+            )}
+
+            <OfficeInput label="Yangi muddat *"
               type="datetime-local"
               className={inputClass}
               value={dueAt}
-              onChange={(event) => setDueAt(event.target.value)}
+              onChange={(event) => {
+                setDueAt(event.target.value);
+                setError("");
+              }}
             />
           </label>
 
           <label className="block space-y-2 text-sm">
             
-            <OfficeTextarea label="Izoh"
+            <div className="mb-3">
+              {deadlineError ? (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {deadlineError}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Toshkent vaqti
+                </p>
+              )}
+            </div>
+
+            <OfficeTextarea label="Izoh *"
               rows={3}
               value={reason}
-              onChange={setReason}
+              placeholder="Muddatni uzaytirish sababini yozing..."
+              onChange={(value) => {
+                setReason(value);
+                setError("");
+              }}
             />
           </label>
 
           </div>
+        {error && (
+            <div role="alert" className="mt-4 rounded-2xl border border-[#ecd8d5] bg-[#fbf2f0] p-4 text-sm text-[#a34c45]">
+              {error}
+            </div>
+          )}
+
         </OfficeDialog>
       )}
 
@@ -311,6 +423,7 @@ export function ConnectedExtensionsPage() {
               <button
                 key={row.id}
                 onClick={() => {
+                  setNow(Date.now());
                   setSelectedId(row.id);
                   setActionReason("");
                   setError("");
@@ -382,9 +495,21 @@ export function ConnectedExtensionsPage() {
                 <p className="text-sm">Qaror sababi: {item.decision_reason}</p>
               )}
 
+              {canDecide && requestedExpired && (
+                <div className="rounded-2xl border border-[#eadbb9] bg-[#faf5e9] p-4 text-sm text-[#805f29]">
+                  So'ralgan muddat o'tib ketgan. Ushbu so'rovni tasdiqlab bo'lmaydi.
+                </div>
+              )}
+
+              {error && (
+                <div role="alert" className="rounded-2xl bg-[#fbf2f0] p-4 text-sm text-[#a34c45]">
+                  {error}
+                </div>
+              )}
+
               {(canOpinion || canDecide) && (
                 <div className="space-y-3 border-t pt-4">
-                  <OfficeTextarea label="Izoh"
+                  <OfficeTextarea label="Izoh *"
                     rows={3}
                     placeholder={canOpinion ? "Fikringizni kiriting" : "Qaror sababini kiriting"}
                     value={actionReason}
@@ -405,7 +530,7 @@ export function ConnectedExtensionsPage() {
                     <div className="flex flex-wrap gap-3">
                       <button
                         className="rounded-xl bg-green-700 px-4 py-2 text-sm text-white disabled:opacity-40"
-                        disabled={pending || !actionReason.trim()}
+                        disabled={pending || !actionReason.trim() || requestedExpired}
                         onClick={() => void review(true)}
                       >
                         Tasdiqlash
