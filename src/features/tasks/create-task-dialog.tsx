@@ -5,7 +5,7 @@ import {
   type CreateTaskForm,
 } from "./schemas/create-task.schema";
 import { useQuery } from "@tanstack/react-query";
-import { demoEnabled } from "@/stores/auth/session.store";
+
 import { useTaskMutations } from "@/controllers/tasks/use-task-actions";
 import { directionsService } from "@/services/directions/directions.service";
 import { groupsService } from "@/services/groups/groups.service";
@@ -23,13 +23,13 @@ import {
   FileText,
   Info,
 } from "lucide-react";
-import { directions as demoDirections } from "../../mocks/data";
-import { useSessionStore } from "../auth/session.store";
-import { useTaskStore } from "./task.store";
+
+import { useSessionStore } from "@/stores/auth/session.store";
+
 import {
-  executors as demoExecutors,
-  groups as demoGroups,
-  mahallas as demoMahallas,
+
+
+
   requirementLabels,
 } from "./task.constants";
 import type { DocumentRequirement } from "../../shared/types/domain";
@@ -49,7 +49,7 @@ export function CreateTaskDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const user = useSessionStore((state) => state.user);
-  const createTask = useTaskStore((state) => state.createTask);
+  
 
   const {
     control,
@@ -126,21 +126,21 @@ export function CreateTaskDialog({
     queryKey: ["task-form", "directions"],
     queryFn: ({ signal }) =>
       directionsService.directionsList({ page_size: 100 }, signal),
-    enabled: !demoEnabled && Boolean(user),
+    enabled: Boolean(user),
   });
 
   const groupsQuery = useQuery({
     queryKey: ["task-form", "groups"],
     queryFn: ({ signal }) =>
       groupsService.groupsList({ page_size: 100 }, signal),
-    enabled: !demoEnabled && Boolean(user),
+    enabled: Boolean(user),
   });
 
   const mahallasQuery = useQuery({
     queryKey: ["task-form", "mahallas"],
     queryFn: ({ signal }) =>
       mahallasService.mahallasList({ page_size: 100 }, signal),
-    enabled: !demoEnabled && Boolean(user),
+    enabled: Boolean(user),
   });
 
   const executorsQuery = useQuery({
@@ -155,28 +155,20 @@ export function CreateTaskDialog({
         },
         signal,
       ),
-    enabled: !demoEnabled && Boolean(user) && Boolean(directionId),
+    enabled: Boolean(user) && Boolean(directionId),
   });
 
-  const directions = demoEnabled
-    ? demoDirections
-    : (directionsQuery.data?.results ?? []);
+  const directions = (directionsQuery.data?.results ?? []);
 
-  const groups = demoEnabled
-    ? demoGroups
-    : (groupsQuery.data?.results ?? []).map((item) => ({
+  const groups = (groupsQuery.data?.results ?? []).map((item) => ({
         id: item.id,
         name: item.name,
         directionId: item.direction ?? "",
       }));
 
-  const mahallas = demoEnabled
-    ? demoMahallas
-    : (mahallasQuery.data?.results ?? []);
+  const mahallas = (mahallasQuery.data?.results ?? []);
 
-  const executors = demoEnabled
-    ? demoExecutors
-    : (executorsQuery.data?.results ?? []).map((item) => ({
+  const executors = (executorsQuery.data?.results ?? []).map((item) => ({
         id: item.id,
         name: item.full_name,
         directionId: item.direction ?? "",
@@ -191,10 +183,10 @@ export function CreateTaskDialog({
   ];
 
   const referenceLoading =
-    !demoEnabled && referenceQueries.some((query) => query.isFetching);
+    referenceQueries.some((query) => query.isFetching);
 
   const referenceError =
-    !demoEnabled && referenceQueries.some((query) => query.isError);
+    referenceQueries.some((query) => query.isError);
 
   if (!user) return null;
 
@@ -224,39 +216,24 @@ export function CreateTaskDialog({
           setError("");
 
           try {
-            if (!demoEnabled) {
-              if (createRemoteTask.isPending) return;
+            if (createRemoteTask.isPending) return;
 
-              const task = await createRemoteTask.mutateAsync({
-                title: title.trim(),
-                description: description.trim(),
-                direction: directionId,
-                executor: executorId,
-                group: groupId || null,
-                mahalla: selectedExecutor?.mahallaId || null,
-                due_at: new Date(`${dueAt}:00+05:00`).toISOString(),
-                requirement,
-              });
-
-              onCreated(task.id);
-              return;
+            if (!selectedExecutor) {
+              throw new Error("Mas'ul ijrochini tanlang.");
             }
 
-            const taskId = createTask(
-              {
-                title,
-                description,
-                directionId,
-                groupId,
-                executorId,
-                mahallaId: selectedExecutor?.mahallaId,
-                dueAt: new Date(`${dueAt}:00+05:00`).toISOString(),
-                requirement,
-              },
-              user,
-            );
+            const task = await createRemoteTask.mutateAsync({
+              title: title.trim(),
+              description: description.trim(),
+              direction: directionId,
+              executor: executorId,
+              group: groupId || null,
+              mahalla: selectedExecutor.mahallaId || null,
+              due_at: new Date(`${dueAt}:00+05:00`).toISOString(),
+              requirement,
+            });
 
-            onCreated(taskId);
+            onCreated(task.id);
           } catch (exception) {
             setError(
               exception instanceof Error

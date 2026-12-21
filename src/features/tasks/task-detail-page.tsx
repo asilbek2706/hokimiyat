@@ -1,3 +1,4 @@
+import { useConnectedTaskComments } from "@/controllers/tasks/use-connected-task-comments";
 import { ReviewDocumentViewer } from "../../shared/components/files/review-document-viewer";
 import { Camera as LiveCameraIcon } from "lucide-react";
 import { UploadDocumentDialog as CameraDocumentDialog } from "../documents/upload-document-dialog";
@@ -38,6 +39,7 @@ const actionLabels: Record<Action, string> = {
 
 export function TaskDetailPage() {
   const { taskId } = useParams();
+  const commentQuery = useConnectedTaskComments(taskId);
   const user = useSessionStore((state) => state.user);
   const { task, detail, actions, approvals, documents, busy } = useTaskDetailController(taskId);
 
@@ -573,7 +575,21 @@ export function TaskDetailPage() {
             </h2>
 
             <div className="mt-4 space-y-4">
-              {task.comments.map((item) => (
+              {commentQuery.isError && (
+                <div className="flex items-center justify-between rounded-xl bg-red-50 p-3 text-sm text-destructive">
+                  Izohlarni yangilab bo'lmadi.
+
+                  <button
+                    type="button"
+                    className="font-medium underline"
+                    onClick={() => void commentQuery.refetch()}
+                  >
+                    Qayta urinish
+                  </button>
+                </div>
+              )}
+
+              {(commentQuery.data ?? task.comments).map((item) => (
                 <article key={item.id} className="rounded-lg bg-slate-50 p-4">
                   <div className="flex flex-wrap justify-between gap-2">
                     <p className="text-sm font-semibold">{item.authorName}</p>
@@ -588,7 +604,7 @@ export function TaskDetailPage() {
                 </article>
               ))}
 
-              {task.comments.length === 0 && (
+              {(commentQuery.data ?? task.comments).length === 0 && (
                 <p className="text-sm text-muted-foreground">
                   Izohlar mavjud emas.
                 </p>
