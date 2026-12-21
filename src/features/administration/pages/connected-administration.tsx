@@ -1,3 +1,5 @@
+import { EmployeeStatusDialog } from "@/features/users/components/employee-status-dialog";
+import { UserRoundCheck, UserRoundX } from "lucide-react";
 import { ProfileDropdown } from "@/features/profile/components/profile-dropdown";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { OfficeTooltip } from "@/shared/components/overlays/office-tooltip";
@@ -92,6 +94,12 @@ function DirectoryContent({ section }: { section: Section }) {
 
   const [organizationEditor, setOrganizationEditor] =
     useState<{ record?: OrganizationRecord } | null>(null);
+
+  const [statusUser, setStatusUser] = useState<{
+    id: string;
+    fullName: string;
+    active: boolean;
+  } | null>(null);
 
   const [passwordUser, setPasswordUser] = useState<{
     id: string;
@@ -247,6 +255,17 @@ function DirectoryContent({ section }: { section: Section }) {
         />
       )}
 
+      {statusUser && section.key === "users" && (
+        <EmployeeStatusDialog
+          employee={statusUser}
+          onClose={() => setStatusUser(null)}
+          onSaved={(message) => {
+            setStatusUser(null);
+            setSuccess(message);
+          }}
+        />
+      )}
+
       {passwordUser && section.key === "users" && (
         <SetPasswordDialog
           userId={passwordUser.id}
@@ -311,7 +330,7 @@ function DirectoryContent({ section }: { section: Section }) {
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[1.4fr_1fr_140px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
+            <div className="hidden grid-cols-[1.4fr_1fr_210px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
               <span>Nomi</span>
               <span>{section.association}</span>
               <span>Holati</span>
@@ -321,7 +340,7 @@ function DirectoryContent({ section }: { section: Section }) {
               {query.data.rows.map((row) => (
                 <div
                   key={row.id}
-                  className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#edf4f0] md:grid-cols-[1.4fr_1fr_140px] md:gap-5 md:px-6"
+                  className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#edf4f0] md:grid-cols-[1.4fr_1fr_210px] md:gap-5 md:px-6"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#e3eee9] text-[#176b5f]">
@@ -390,6 +409,48 @@ function DirectoryContent({ section }: { section: Section }) {
                     {row.status}
                   </span>
 
+                  {section.key === "users" &&
+                    currentUserId &&
+                    currentUserId !== row.id &&
+                    typeof row.active === "boolean" && (
+                      <button
+                        type="button"
+                        title={
+                          row.active
+                            ? "Faolsizlantirish"
+                            : "Faollashtirish"
+                        }
+                        aria-label={
+                          row.title +
+                          (row.active
+                            ? " — faolsizlantirish"
+                            : " — faollashtirish")
+                        }
+                        onClick={() => {
+                          if (typeof row.active !== "boolean") return;
+
+                          setStatusUser({
+                            id: row.id,
+                            fullName: row.title,
+                            active: row.active,
+                          });
+                        }}
+                        className={cn(
+                          "flex size-11 shrink-0 items-center justify-center rounded-2xl border transition-colors",
+                          row.active
+                            ? "border-[#ecd5d2] bg-[#faeeec] text-[#b44e48] hover:bg-[#f3dcd8]"
+                            : "border-[#c9e2d6] bg-[#e5f2eb] text-[#176b5f] hover:bg-[#cfe8dc]",
+                        )}
+                      >
+                        {row.active ? (
+                          <UserRoundX size={18} />
+                        ) : (
+                          <UserRoundCheck size={18} />
+                        )}
+                      </button>
+                    )}
+
+                  '@
                   {section.key === "users" &&
                     currentUserId !== row.id && (
                       <button
