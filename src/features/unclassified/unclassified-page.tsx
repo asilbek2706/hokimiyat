@@ -1,3 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { inboxService } from "@/services/inbox/inbox.service";
+import { tasksService } from "@/services/tasks/tasks.service";
+import { useInboxMutations } from "@/controllers/inbox/use-inbox-controller";
+import { useDirectionsOptions } from "@/controllers/administration/use-directory-options";
 import { useEffect, useState } from "react";
 
 import {
@@ -11,17 +16,11 @@ import {
 } from "lucide-react";
 
 import { useSessionStore } from "../auth/session.store";
-import { useTaskStore } from "../tasks/task.store";
-import { directions } from "../../mocks/data";
+
+
 import { formatDate } from "../tasks/task.constants";
 
-import {
-  useInboxStore,
-  getInboxDocument,
-  canReadInbox,
-  canAttachInbox,
-  type InboxDocument,
-} from "./inbox.store";
+type InboxDocument = Awaited<ReturnType<typeof inboxService.inboxRetrieve>>;
 
 import type { TaskDocument } from "../../shared/types/domain";
 
@@ -40,9 +39,9 @@ import { formatDuration } from "../../shared/lib/format-duration";
 export function UnclassifiedPage() {
   const user = useSessionStore((state) => state.user);
 
-  const tasks = useTaskStore((state) => state.tasks);
+  
 
-  const { items, attach } = useInboxStore();
+  const { attach } = useInboxMutations();
 
   const [now, setNow] = useState(() => Date.now());
 
@@ -65,30 +64,54 @@ export function UnclassifiedPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const inbox = useQuery({
+    queryKey: ["inbox", "list", direction],
+    queryFn: ({ signal }) => inboxService.inboxList({
+      direction: direction || undefined,
+      page_size: 100,
+    }, signal),
+    enabled: Boolean(user),
+  });
+
+  const taskQuery = useQuery({
+    queryKey: ["tasks", "inbox-options", selected?.direction],
+    queryFn: ({ signal }) => tasksService.tasksList({
+      direction: selected?.direction,
+      page_size: 100,
+    }, signal),
+    enabled: Boolean(selected),
+  });
+
+  const directions = useDirectionsOptions().data ?? [];
+
   if (!user) return null;
 
-  const visible = items.filter((item) => canReadInbox(item, user));
+  const visible = (inbox.data?.results ?? []).filter((item) => !item.attached_task);
 
   function age(item: InboxDocument) {
-    return Math.max(0, Math.floor((now - Date.parse(item.receivedAt)) / 60000));
+    return Math.max(0, Math.floor((now - Date.parse(item.received_at)) / 60000));
   }
 
   const late = visible.filter((item) => age(item) >= 1440);
 
   const filtered = visible
     .filter((item) => {
-      const text = [item.name, item.sender, item.group].join(" ").toLowerCase();
+      const text = [item.name, item.sender_name, (item.group_name || "Telegram")].join(" ").toLowerCase();
 
       return (
         text.includes(search.trim().toLowerCase()) &&
-        (!direction || item.directionId === direction) &&
+        (!direction || item.direction === direction) &&
         (!overdue || age(item) >= 1440)
       );
     })
-    .sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
+    .sort((a, b) => Date.parse(a.received_at) - Date.parse(b.received_at));
 
   const available = selected
-    ? tasks.filter((task) => canAttachInbox(selected, task, user))
+    ? (taskQuery.data?.results ?? []).filter((task) =>
+        task.direction === selected.direction &&
+        !["NEW", "COMPLETED", "CANCELLED"].includes(task.status) &&
+        task.requirement !== "LIVE_PHOTO"
+      )
     : [];
 
   const chosenTask = available.find((task) => task.id === taskId);
@@ -98,7 +121,26 @@ export function UnclassifiedPage() {
     setError("");
 
     try {
-      setPreview(await getInboxDocument(item));
+      const detail = await inboxService.inboxRetrieve(item.id);
+
+      if (!detail.url) {
+        throw new Error("Fayl mavjud emas.");
+      }
+
+      setPreview({
+        id: detail.id,
+        name: detail.name,
+        mimeType: detail.mime_type,
+        size: detail.size,
+        version: 1,
+        uploadedBy: detail.sender_name,
+        uploadedAt: detail.received_at,
+        channel: "TELEGRAM",
+        checksum: detail.checksum,
+        scanStatus: "PENDING",
+        viewedBy: [],
+        url: detail.url,
+      });
     } catch {
       setError("Hujjatni ochish imkoni bo'lmadi.");
     } finally {
@@ -113,7 +155,7 @@ export function UnclassifiedPage() {
     setError("");
 
     try {
-      await attach(selected.id, taskId, user);
+      await attach.mutateAsync({ id: selected.id, payload: { task: taskId } });
 
       setMessage(
         `${selected.name} hujjati ${chosenTask?.number} topshirig'iga biriktirildi.`,
@@ -238,16 +280,30 @@ export function UnclassifiedPage() {
               ],
               rows: filtered.map((item) => [
                 item.name,
-                item.group,
-                item.sender,
-                formatDate(item.receivedAt),
+                (item.group_name || "Telegram"),
+                item.sender_name,
+                formatDate(item.received_at),
                 formatDuration(age(item)),
               ]),
             }}
           />
         </div>
 
-        {!filtered.length ? (
+        {inbox.isLoading ? (
+          <div className="flex justify-center p-12">
+            <LoaderCircle className="animate-spin text-primary" />
+          </div>
+        ) : inbox.isError ? (
+          <div className="p-6 text-sm text-destructive">
+            Hujjatlarni yuklashda xatolik yuz berdi.
+            <button
+              className="ml-3 underline"
+              onClick={() => void inbox.refetch()}
+            >
+              Qayta urinish
+            </button>
+          </div>
+        ) : !filtered.length ? (
           <EmptyState
             icon={FolderOpen}
             title="Saralanmagan hujjatlar topilmadi"
@@ -273,7 +329,7 @@ export function UnclassifiedPage() {
                     </button>
 
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {item.sender}
+                      {item.sender_name}
                     </p>
                   </div>
                 </div>
@@ -282,11 +338,11 @@ export function UnclassifiedPage() {
                   <p className="flex items-center gap-2 text-sm font-medium">
                     <Send size={16} className="shrink-0 text-[#4786ad]" />
 
-                    {item.group}
+                    {(item.group_name || "Telegram")}
                   </p>
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(item.receivedAt)}
+                    {formatDate(item.received_at)}
                   </p>
                 </div>
 
@@ -332,7 +388,7 @@ export function UnclassifiedPage() {
       </div>
 
       {preview && (
-        <FilePreview file={preview} sample onClose={() => setPreview(null)} />
+        <FilePreview file={preview} onClose={() => setPreview(null)} />
       )}
 
       {selected && (
@@ -377,7 +433,7 @@ export function UnclassifiedPage() {
                 </p>
 
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {selected.group}
+                  {(selected.group_name || "Telegram")}
                 </p>
               </div>
             </div>
@@ -417,12 +473,12 @@ export function UnclassifiedPage() {
                 <p className="text-sm font-semibold">{chosenTask.title}</p>
 
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Ijro muddati: {formatDate(chosenTask.dueAt)}
+                  Ijro muddati: {formatDate(chosenTask.due_at)}
                 </p>
               </div>
             )}
 
-            {chosenTask && chosenTask.signatures.length > 0 && (
+            {chosenTask && ["DEPUTY_REVIEW", "FINAL_REVIEW"].includes(chosenTask.status) && (
               <div className="rounded-[14px] bg-[#f6ecd6] p-4 text-sm text-[#846122]">
                 Yangi hujjat biriktirilganda amaldagi imzolar qayta olinishi
                 talab qilinishi mumkin.

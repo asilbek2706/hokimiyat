@@ -1,3 +1,4 @@
+import { GuestRoute } from "./app/router/guest-route";
 import { lazy, Suspense } from "react";
 import "./features/audit/audit.store";
 import { OfficeTooltipProvider } from "./shared/components/overlays/office-tooltip";
@@ -40,6 +41,12 @@ const AnalyticsPage = lazy(() =>
 const MahallasPage = lazy(() =>
   import("./features/mahallas/mahallas-page").then((module) => ({
     default: module.MahallasPage,
+  })),
+);
+
+const DirectionsPage = lazy(() =>
+  import("./features/directions/directions-page").then((module) => ({
+    default: module.DirectionsPage,
   })),
 );
 
@@ -109,177 +116,203 @@ function App() {
           }
         >
           <Routes>
-          <Route path="/login" element={<LoginPage />} />
-
-          <Route element={<ProtectedRoute />}>
-            <Route element={<MainLayout />}>
-              <Route index element={<DashboardPage />} />
-
-            <Route
-              path="audit"
-              element={
-                <RoleGuard
-                  allowedRoles={["ADMIN", "MAYOR", "FINAL_SIGNER", "DEPUTY"]}
-                >
-                  <AuditPage />
-                </RoleGuard>
-              }
-            />
-
-            <Route
-              path="settings"
-              element={
-                <RoleGuard allowedRoles={["ADMIN"]}>
-                  <SettingsPage />
-                </RoleGuard>
-              }
-            />
-
-
-            <Route
-              path="users"
-              element={
-                <RoleGuard allowedRoles={["MAYOR", "ADMIN", "FINAL_SIGNER"]}>
-                  <UsersPage />
-                </RoleGuard>
-              }
-            />
-
-            <Route
-              path="groups"
-              element={
-                <RoleGuard allowedRoles={["MAYOR", "ADMIN", "FINAL_SIGNER"]}>
-                  <GroupsPage />
-                </RoleGuard>
-              }
-            />
-
-
-              <Route
-                path="analytics"
-                element={
-                  <RoleGuard allowedRoles={["MAYOR", "FINAL_SIGNER", "DEPUTY"]}>
-                    <AnalyticsPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="mahallas"
-                element={
-                  <RoleGuard allowedRoles={["MAYOR", "FINAL_SIGNER", "ADMIN"]}>
-                    <MahallasPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="extensions"
-                element={
-                  <RoleGuard
-                    allowedRoles={[
-                      "MAYOR",
-                      "FINAL_SIGNER",
-                      "DEPUTY",
-                      "EXECUTOR",
-                    ]}
-                  >
-                    <ExtensionsPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="unclassified"
-                element={
-                  <RoleGuard allowedRoles={["FINAL_SIGNER", "DEPUTY"]}>
-                    <UnclassifiedPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="documents"
-                element={
-                  <RoleGuard
-                    allowedRoles={[
-                      "MAYOR",
-                      "FINAL_SIGNER",
-                      "DEPUTY",
-                      "EXECUTOR",
-                    ]}
-                  >
-                    <DocumentsPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="approvals"
-                element={
-                  <RoleGuard allowedRoles={["FINAL_SIGNER", "DEPUTY"]}>
-                    <ApprovalsPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="tasks"
-                element={
-                  <RoleGuard
-                    allowedRoles={[
-                      "MAYOR",
-                      "FINAL_SIGNER",
-                      "DEPUTY",
-                      "EXECUTOR",
-                    ]}
-                  >
-                    <TasksPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="tasks/new"
-                element={
-                  <RoleGuard allowedRoles={["MAYOR", "FINAL_SIGNER", "DEPUTY"]}>
-                    <CreateTaskPage />
-                  </RoleGuard>
-                }
-              />
-
-              <Route
-                path="tasks/:taskId"
-                element={
-                  <RoleGuard
-                    allowedRoles={[
-                      "MAYOR",
-                      "FINAL_SIGNER",
-                      "DEPUTY",
-                      "EXECUTOR",
-                    ]}
-                  >
-                    <TaskDetailPage />
-                  </RoleGuard>
-                }
-              />
-
-              
-
-              <Route
-                path="*"
-                element={
-                  <div className="rounded-[22px] border bg-card p-10 text-center">
-                    <h1 className="text-2xl font-semibold">Sahifa topilmadi</h1>
-                    <Link to="/" className="mt-4 inline-block text-primary">
-                      Bosh sahifaga qaytish
-                    </Link>
-                  </div>
-                }
-              />
+            <Route element={<GuestRoute />}>
+              <Route path="/login" element={<LoginPage />} />
             </Route>
-          </Route>
-        </Routes>
+
+            <Route element={<ProtectedRoute />}>
+              <Route element={<MainLayout />}>
+                <Route index element={<DashboardPage />} />
+
+                <Route
+                  path="directions"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "FINAL_SIGNER", "DEPUTY", "EXECUTOR"]}
+                    >
+                      <DirectionsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="audit"
+                  element={
+                    <RoleGuard
+                      allowedRoles={[
+                        "ADMIN",
+                        "MAYOR",
+                        "FINAL_SIGNER",
+                        "DEPUTY",
+                      ]}
+                    >
+                      <AuditPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="settings"
+                  element={
+                    <RoleGuard allowedRoles={["ADMIN"]}>
+                      <SettingsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="users"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "ADMIN", "FINAL_SIGNER"]}
+                    >
+                      <UsersPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="groups"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "ADMIN", "FINAL_SIGNER"]}
+                    >
+                      <GroupsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="analytics"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "FINAL_SIGNER", "DEPUTY"]}
+                    >
+                      <AnalyticsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="mahallas"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "FINAL_SIGNER", "ADMIN"]}
+                    >
+                      <MahallasPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="extensions"
+                  element={
+                    <RoleGuard
+                      allowedRoles={[
+                        "MAYOR",
+                        "FINAL_SIGNER",
+                        "DEPUTY",
+                        "EXECUTOR",
+                      ]}
+                    >
+                      <ExtensionsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="unclassified"
+                  element={
+                    <RoleGuard allowedRoles={["FINAL_SIGNER", "DEPUTY"]}>
+                      <UnclassifiedPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="documents"
+                  element={
+                    <RoleGuard
+                      allowedRoles={[
+                        "MAYOR",
+                        "FINAL_SIGNER",
+                        "DEPUTY",
+                        "EXECUTOR",
+                      ]}
+                    >
+                      <DocumentsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="approvals"
+                  element={
+                    <RoleGuard allowedRoles={["FINAL_SIGNER", "DEPUTY"]}>
+                      <ApprovalsPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="tasks"
+                  element={
+                    <RoleGuard
+                      allowedRoles={[
+                        "MAYOR",
+                        "FINAL_SIGNER",
+                        "DEPUTY",
+                        "EXECUTOR",
+                      ]}
+                    >
+                      <TasksPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="tasks/new"
+                  element={
+                    <RoleGuard
+                      allowedRoles={["MAYOR", "FINAL_SIGNER", "DEPUTY"]}
+                    >
+                      <CreateTaskPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="tasks/:taskId"
+                  element={
+                    <RoleGuard
+                      allowedRoles={[
+                        "MAYOR",
+                        "FINAL_SIGNER",
+                        "DEPUTY",
+                        "EXECUTOR",
+                      ]}
+                    >
+                      <TaskDetailPage />
+                    </RoleGuard>
+                  }
+                />
+
+                <Route
+                  path="*"
+                  element={
+                    <div className="rounded-[22px] border bg-card p-10 text-center">
+                      <h1 className="text-2xl font-semibold">
+                        Sahifa topilmadi
+                      </h1>
+                      <Link to="/" className="mt-4 inline-block text-primary">
+                        Bosh sahifaga qaytish
+                      </Link>
+                    </div>
+                  }
+                />
+              </Route>
+            </Route>
+          </Routes>
         </Suspense>
       </BrowserRouter>
     </OfficeTooltipProvider>

@@ -2,7 +2,15 @@ import { useState } from "react";
 
 import { Download, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
 
-import { directions } from "../../mocks/data";
+import { directions as demoDirections } from "../../mocks/data";
+
+import {
+  useDirectionsOptions,
+  useMahallasOptions,
+} from "@/controllers/administration/use-directory-options";
+
+import { useUserMutations } from "@/controllers/users/use-user-controller";
+import { ApiValidationAlert } from "@/shared/components/feedback/api-validation-alert";
 
 import { useAdministrationStore } from "../administration/stores/administration.store";
 import type { ManagedEmployee } from "../administration/types/administration.types";
@@ -31,8 +39,114 @@ function normalize(value: string) {
     .replace(/[‘’ʻʼ]/g, "'");
 }
 
+interface ImportContentProps extends EmployeeImportProps {
+  directions: Array<{ id: string; name: string }>;
+  mahallas: Array<{ id: string; name: string; active?: boolean }>;
+  employees: Array<{ phone?: string }>;
+  onImport: (items: ManagedEmployee[]) => Promise<void>;
+  connected?: boolean;
+  serverError?: unknown;
+}
+
 export function EmployeeImport({ onClose }: EmployeeImportProps) {
   const { employees, mahallas, saveEmployee } = useAdministrationStore();
+
+  return (
+    <ImportContent
+      onClose={onClose}
+      directions={demoDirections}
+      mahallas={mahallas}
+      employees={employees}
+      onImport={async (items) => {
+        for (const item of items) {
+          saveEmployee(item);
+        }
+      }}
+    />
+  );
+}
+
+export function ConnectedEmployeeImport({
+  onClose,
+}: EmployeeImportProps) {
+  const directions = useDirectionsOptions();
+  const mahallas = useMahallasOptions();
+  const { importUsers } = useUserMutations();
+
+  if (
+    directions.isPending ||
+    mahallas.isPending ||
+    directions.isError ||
+    mahallas.isError
+  ) {
+    return (
+      <OfficeDialog
+        title="Xodimlarni import qilish"
+        onClose={onClose}
+      >
+        {directions.isError || mahallas.isError ? (
+          <div className="space-y-4">
+            <ApiValidationAlert
+              error={directions.error || mahallas.error}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                void directions.refetch();
+                void mahallas.refetch();
+              }}
+              className="rounded-2xl bg-primary px-5 py-3 text-sm text-primary-foreground"
+            >
+              Qayta urinish
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center gap-3 py-12">
+            <LoaderCircle className="animate-spin text-primary" />
+            Ma'lumotlar yuklanmoqda...
+          </div>
+        )}
+      </OfficeDialog>
+    );
+  }
+
+  return (
+    <ImportContent
+      connected
+      onClose={onClose}
+      directions={directions.data}
+      mahallas={mahallas.data}
+      employees={[]}
+      serverError={importUsers.error}
+      onImport={async (items) => {
+        importUsers.reset();
+
+        await importUsers.mutateAsync({
+          employees: items.map((item) => ({
+            full_name: item.fullName.trim(),
+            position: item.position,
+            phone: item.phone,
+            role: "EXECUTOR" as const,
+            direction: item.directionId || null,
+            mahalla: item.mahallaId || null,
+            active: false,
+          })),
+        });
+      }}
+    />
+  );
+}
+
+function ImportContent({
+  onClose,
+  directions,
+  mahallas,
+  employees,
+  onImport,
+  connected = false,
+  serverError,
+}: ImportContentProps) {
 
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -217,21 +331,33 @@ export function EmployeeImport({ onClose }: EmployeeImportProps) {
     }
   }
 
-  function submit() {
-    if (!valid.length || invalid.length) return;
+  async function submit() {
+    if (!valid.length || invalid.length || loading) return;
+
+    setError("");
+    setSuccess("");
+    setLoading(true);
 
     try {
-      for (const row of valid) {
-        saveEmployee(row.employee);
-      }
+      await onImport(valid.map((row) => row.employee));
 
-      setSuccess(`${valid.length} nafar xodim muvaffaqiyatli qo'shildi.`);
+      setSuccess(
+        connected
+          ? "Import so'rovi server tomonidan qabul qilindi. Natijani xodimlar ro'yxatidan tekshiring."
+          : `${valid.length} nafar xodim muvaffaqiyatli qo'shildi.`,
+      );
 
       setRows([]);
     } catch (error) {
       setError(
-        error instanceof Error ? error.message : "Import amalga oshmadi.",
+        connected
+          ? "Importni bajarib bo'lmadi. Server javobini tekshiring."
+          : error instanceof Error
+            ? error.message
+            : "Import amalga oshmadi.",
       );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -240,12 +366,15 @@ export function EmployeeImport({ onClose }: EmployeeImportProps) {
       wide
       title="Xodimlarni import qilish"
       description="Excel shabloni orqali xodimlarni ommaviy qo'shish."
-      onClose={onClose}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
       footer={
         <>
           <button
             onClick={onClose}
-            className="min-h-11 rounded-lg border px-5 text-sm"
+            disabled={loading}
+            className="min-h-11 rounded-2xl border px-5 text-sm"
           >
             Yopish
           </button>
@@ -262,6 +391,15 @@ export function EmployeeImport({ onClose }: EmployeeImportProps) {
       }
     >
       <div className="space-y-5">
+        {connected && (
+          <div className="rounded-2xl bg-[#f5ecd7] p-4 text-sm leading-6 text-[#805f29]">
+            Xodimlar ijrochi sifatida nofaol holatda yaratiladi.
+            Importdan keyin ularning ma'lumotlarini tekshirib,
+            hisoblarini faollashtiring.
+          </div>
+        )}
+
+        <ApiValidationAlert error={serverError} />
         <div className="flex flex-wrap items-center gap-4 rounded-[18px] border border-[#ccdfd2] bg-[#e9f3ec] p-4">
           <div className="flex size-12 items-center justify-center rounded-[15px] bg-[#d6e9dc] text-primary">
             <FileSpreadsheet size={24} />

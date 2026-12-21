@@ -1,3 +1,9 @@
+import { useConnectedTaskRegistry } from "@/controllers/tasks/use-connected-task-registry";
+import { useApprovalMutations } from "@/controllers/approvals/use-approval-mutations";
+import { useDocumentMutations } from "@/controllers/documents/use-document-controller";
+import { useQueryClient } from "@tanstack/react-query";
+import { PageSkeleton } from "@/shared/components/feedback/page-skeleton";
+import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
 import { ReviewDocumentViewer } from "../../shared/components/files/review-document-viewer";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,20 +20,20 @@ import {
   CheckCheck,
   Inbox,
 } from "lucide-react";
-import { useSessionStore } from "../auth/session.store";
+import { useSessionStore } from "@/stores/auth/session.store";
 import {
-  useTaskStore,
-  canViewTask,
+
+
   currentDocuments,
-  currentSignatures,
+
 } from "../tasks/task.store";
-import { getCurrentDelay } from "../tasks/task.metrics";
+
 import {
   formatDate,
   requirementLabels,
-  executors,
+
 } from "../tasks/task.constants";
-import { directions } from "../../mocks/data";
+
 import { OfficeDialog } from "../../shared/components/overlays/office-dialog";
 import type { Task, TaskDocument } from "../../shared/types/domain";
 
@@ -55,7 +61,18 @@ function waitingTime(date: string) {
 
 export function ApprovalsPage() {
   const user = useSessionStore((state) => state.user);
-  const store = useTaskStore();
+  const registry = useConnectedTaskRegistry("approvals");
+  const approvals = useApprovalMutations();
+  const documentActions = useDocumentMutations();
+  const queryClient = useQueryClient();
+
+  const [actionIds, setActionIds] = useState<string[]>([]);
+
+  const busy =
+    approvals.signTask.isPending ||
+    approvals.returnTask.isPending ||
+    approvals.bulkSign.isPending ||
+    documentActions.markViewed.isPending;
 
   const [search, setSearch] = useState("");
   const [activeId, setActiveId] = useState("");
@@ -73,20 +90,33 @@ export function ApprovalsPage() {
 
   if (!user) return null;
 
+  if (registry.isPending) {
+    return <PageSkeleton />;
+  }
+
+  if (registry.isError) {
+    return (
+      <ApiErrorState
+        message="Imzo navbatini yuklab bo'lmadi."
+        onRetry={() => void registry.refetch()}
+      />
+    );
+  }
+
   const isFinal = user.role === "FINAL_SIGNER";
 
-  const queue = store.tasks
+  const queue = registry.data
     .filter(
       (task) =>
-        canViewTask(task, user) &&
+        
         task.status === (isFinal ? "FINAL_REVIEW" : "DEPUTY_REVIEW"),
     )
     .sort((a, b) => Date.parse(arrivalTime(a)) - Date.parse(arrivalTime(b)));
 
-  const overdue = queue.filter((task) => Boolean(getCurrentDelay(task)));
+  const overdue = queue.filter((task) => Boolean(task.isOverdue));
 
   const filtered = queue.filter((task) => {
-    if (overdueOnly && !getCurrentDelay(task)) return false;
+    if (overdueOnly && !task.isOverdue) return false;
 
     return `${task.title} ${task.number}`
       .toLowerCase()
@@ -116,47 +146,88 @@ export function ApprovalsPage() {
   }
 
   function openAction(value: "sign" | "return" | "bulk") {
+    if (busy) return;
+
+    setActionIds(
+      value === "bulk"
+        ? [...selectedIds]
+        : task ? [task.id] : [],
+    );
+
     setAction(value);
     setError("");
     setNotice("");
     setReason("");
   }
 
-  function confirmAction() {
-    if (!user) return;
+  async function confirmAction() {
+    if (!user || !action || busy) return;
 
     try {
+      setError("");
+
       if (action === "bulk") {
-        store.bulkSignTasks(
-          selectedTasks.map((item) => item.id),
-          user,
-        );
+        if (!isFinal || !allReviewed) {
+          throw new Error("Barcha hujjatlarni ko'rib chiqing.");
+        }
+
+        if (
+          !actionIds.length ||
+          actionIds.length > 200 ||
+          actionIds.length !== selectedTasks.length ||
+          !actionIds.every((id) =>
+            selectedTasks.some((item) => item.id === id)
+          )
+        ) {
+          throw new Error("Tanlov o'zgardi. Qayta tanlang.");
+        }
+
+        await approvals.bulkSign.mutateAsync({
+          task_ids: actionIds,
+        });
 
         setSelectedIds([]);
-        setNotice("Tanlangan topshiriqlar yakuniy imzolandi.");
-      }
+        setNotice("Tanlangan topshiriqlar imzolandi.");
+      } else {
+        if (!task || actionIds[0] !== task.id) {
+          throw new Error("Topshiriq o'zgardi. Qayta tanlang.");
+        }
 
-      if (action === "sign" && task) {
-        store.signTask(task.id, user);
+        if (action === "sign") {
+          await approvals.signTask.mutateAsync(task.id);
+          setNotice("Topshiriq muvaffaqiyatli imzolandi.");
+        }
 
-        setNotice(`${task.number} muvaffaqiyatli imzolandi.`);
-      }
+        if (action === "return") {
+          if (!reason.trim()) {
+            throw new Error("Qaytarish sababini kiriting.");
+          }
 
-      if (action === "return" && task) {
-        store.returnTask(task.id, user, reason);
+          await approvals.returnTask.mutateAsync({
+            id: task.id,
+            reason: reason.trim(),
+          });
 
-        setNotice(`${task.number} ijrochiga qaytarildi.`);
+          setNotice("Topshiriq ijrochiga qaytarildi.");
+        }
+
+        setSelectedIds((ids) =>
+          ids.filter((id) => id !== task.id)
+        );
       }
 
       setAction(null);
-      setError("");
+      setActionIds([]);
+      setActiveId("");
+      setReason("");
     } catch (exception) {
       setError(
-        exception instanceof Error ? exception.message : "Amal bajarilmadi.",
+        exception instanceof Error
+          ? exception.message
+          : "Amalni bajarishda xatolik yuz berdi.",
       );
     }
   }
-
   return (
     <section className="space-y-5">
       {/* Page heading */}
@@ -272,7 +343,7 @@ export function ApprovalsPage() {
               </p>
 
               <button
-                disabled={!allReviewed}
+                disabled={busy || !allReviewed || selectedIds.length > 200}
                 onClick={() => openAction("bulk")}
                 className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-sidebar text-sm font-medium text-white"
               >
@@ -292,7 +363,7 @@ export function ApprovalsPage() {
           <div className="max-h-[680px] divide-y overflow-y-auto">
             {filtered.map((item) => {
               const active = task?.id === item.id;
-              const delay = getCurrentDelay(item);
+              const delay = item.isOverdue;
 
               const reviewed = currentDocuments(item).every((document) =>
                 document.viewedBy.includes(user.id),
@@ -341,9 +412,7 @@ export function ApprovalsPage() {
 
                     <p className="mt-2 text-xs text-muted-foreground">
                       {
-                        directions.find(
-                          (direction) => direction.id === item.directionId,
-                        )?.name
+                        item.directionName
                       }
                     </p>
 
@@ -429,8 +498,7 @@ export function ApprovalsPage() {
 
                   <p className="mt-1 text-sm font-medium">
                     {
-                      executors.find((item) => item.id === task.executorId)
-                        ?.name
+                      task.executorName
                     }
                   </p>
                 </div>
@@ -440,8 +508,7 @@ export function ApprovalsPage() {
 
                   <p className="mt-1 text-sm font-medium">
                     {
-                      directions.find((item) => item.id === task.directionId)
-                        ?.name
+                      task.directionName
                     }
                   </p>
                 </div>
@@ -453,7 +520,7 @@ export function ApprovalsPage() {
 
                   <p
                     className={`mt-1 text-sm font-medium ${
-                      getCurrentDelay(task) ? "text-destructive" : ""
+                      task.isOverdue ? "text-destructive" : ""
                     }`}
                   >
                     {formatDate(task.stageDueAt)}
@@ -480,7 +547,7 @@ export function ApprovalsPage() {
                     </span>
                   </div>
 
-                  {currentSignatures(task)
+                  {task.currentSignatures
                     .filter((signature) => signature.stage === "DEPUTY")
                     .map((signature) => (
                       <p
@@ -550,8 +617,8 @@ export function ApprovalsPage() {
 
                     <button
                       onClick={() => {
-                        setPreview(document);
-                        setPreviewOpened(!document.url && document.scanStatus === "SAFE");
+                        setError(""); setPreview(document);
+                        setPreviewOpened(false);
                       }}
                       className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm text-primary hover:bg-accent"
                     >
@@ -629,11 +696,11 @@ export function ApprovalsPage() {
               ? `${selectedTasks.length} ta tanlangan topshiriqni yakuniy imzolaysizmi?`
               : `${task?.number ?? ""} topshirig'i bo'yicha amalni tasdiqlang.`
           }
-          onClose={() => setAction(null)}
+          onClose={() => { if (!busy) setAction(null); }}
           footer={
             <>
               <button
-                onClick={() => setAction(null)}
+                disabled={busy} onClick={() => setAction(null)}
                 className="min-h-11 rounded-lg border px-5 font-medium"
               >
                 Orqaga
@@ -641,7 +708,7 @@ export function ApprovalsPage() {
 
               <button
                 onClick={confirmAction}
-                disabled={action === "return" && !reason.trim()}
+                disabled={busy || (action === "return" && !reason.trim())}
                 className="min-h-11 rounded-lg bg-primary px-5 font-medium text-primary-foreground"
               >
                 Tasdiqlash
@@ -707,11 +774,31 @@ export function ApprovalsPage() {
               </button>
 
               <button
-                disabled={!previewOpened || preview.scanStatus !== "SAFE"}
-                onClick={() => {
-                  store.markDocumentViewed(task.id, preview.id, user);
+                disabled={busy || !previewOpened || !preview.url || preview.scanStatus !== "SAFE"}
+                onClick={async () => {
+                  if (busy || !previewOpened || !preview.url) return;
 
-                  setPreview(null);
+                  if (!task.documents.some((item) => item.id === preview.id)) {
+                    setError("Hujjat o'zgardi. Qayta oching.");
+                    return;
+                  }
+
+                  try {
+                    await documentActions.markViewed.mutateAsync({
+                      taskId: task.id,
+                      documentId: preview.id,
+                    });
+
+                    await queryClient.invalidateQueries({
+                      queryKey: ["tasks", "full-registry"],
+                    });
+
+                    setPreview(null);
+                    setPreviewOpened(false);
+                    setError("");
+                  } catch {
+                    setError("Hujjat holatini saqlab bo'lmadi.");
+                  }
                 }}
                 className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 font-medium text-white"
               >
@@ -721,6 +808,12 @@ export function ApprovalsPage() {
             </>
           }
         >
+          {error && (
+            <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+
           {preview.url ? (
             <ReviewDocumentViewer
               key={`${preview.id}-${preview.version}`}
@@ -728,32 +821,15 @@ export function ApprovalsPage() {
               onReady={setPreviewOpened}
             />
           ) : (
-            <div className="rounded-xl border bg-background p-6">
-              <p className="mb-4 text-xs font-medium text-gold-foreground">
-                Namunaviy hujjat ko'rinishi
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-muted/40 p-8 text-center">
+              <FileText size={32} className="text-muted-foreground" />
+
+              <p className="text-sm font-semibold">
+                Hujjatni ochib bo'lmadi
               </p>
 
-              <h3 className="text-center text-lg font-semibold">
-                IJRO HISOBOTI
-              </h3>
-
-              <div className="mt-6 space-y-3 text-sm">
-                <p>
-                  <strong>Topshiriq:</strong> {task.number}
-                </p>
-                <p>
-                  <strong>Mazmuni:</strong> {task.title}
-                </p>
-                <p>
-                  <strong>Ijrochi:</strong> {preview.uploadedBy}
-                </p>
-                <p>
-                  <strong>Holati:</strong> Ko'rib chiqish uchun topshirilgan
-                </p>
-              </div>
-
-              <p className="mt-6 border-t pt-4 text-xs text-muted-foreground">
-                Demo ma'lumotlar. Haqiqiy hujjat nusxasi backend orqali olinadi.
+              <p className="text-xs text-muted-foreground">
+                Fayl havolasi mavjud emas yoki muddati tugagan.
               </p>
             </div>
           )}
