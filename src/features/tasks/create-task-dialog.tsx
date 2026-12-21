@@ -54,7 +54,7 @@ export function CreateTaskDialog({
   const {
     control,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isValid, isSubmitting },
   } = useForm<CreateTaskForm>({
     resolver: zodResolver(createTaskSchema),
     mode: "onChange",
@@ -624,9 +624,13 @@ export function CreateTaskDialog({
             <button
               type="submit"
               disabled={
-                createRemoteTask.isPending || referenceLoading || referenceError
+                !isValid ||
+                isSubmitting ||
+                createRemoteTask.isPending ||
+                referenceLoading ||
+                referenceError
               }
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#176b5f] px-6 text-sm font-semibold text-white shadow-sm transition-all duration-200 enabled:hover:bg-[#12564d] enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#dce4e0] disabled:text-[#60756d] disabled:shadow-none"
             >
               <Send size={17} />
               {createRemoteTask.isPending

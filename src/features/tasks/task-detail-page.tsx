@@ -12,7 +12,7 @@ import {
   FileText,
   Upload,
   PenLine,
-  RotateCcw,
+
   Eye,
   AlertCircle,
 
@@ -107,17 +107,56 @@ export function TaskDetailPage() {
     (user.role === "DEPUTY" && task.status === "DEPUTY_REVIEW") ||
     (user.role === "FINAL_SIGNER" && task.status === "FINAL_REVIEW");
 
+  const taskClosed = ["COMPLETED", "CANCELLED"].includes(task.status);
+
+  const canAccept =
+    user.role === "EXECUTOR" && task.status === "NEW";
+
+  const canSubmit =
+    user.role === "EXECUTOR" &&
+    ["IN_PROGRESS", "RETURNED"].includes(task.status);
+
+  const canChangeDeadline =
+    !taskClosed &&
+    hasPermission(user.role, PERMISSIONS.CHANGE_DEADLINE);
+
+  const canCancel =
+    !taskClosed &&
+    hasPermission(user.role, PERMISSIONS.CANCEL_TASK);
+
+  const hasAvailableActions =
+    canAccept ||
+    canSubmit ||
+    canSign ||
+    canChangeDeadline ||
+    canCancel;
+
+  const allowedActions = {
+    accept: canAccept,
+    submit: canSubmit,
+    sign: canSign,
+    return: canSign,
+    deadline: canChangeDeadline,
+    cancel: canCancel,
+  };
+
   const steps = [
     { status: "NEW", label: "Yangi" },
     { status: "IN_PROGRESS", label: "Ijroda" },
-    { status: "DEPUTY_REVIEW", label: "Zam imzosi" },
+    { status: "DEPUTY_REVIEW", label: "O'rinbosar imzosi" },
     { status: "FINAL_REVIEW", label: "Yakuniy imzo" },
     { status: "COMPLETED", label: "Bajarildi" },
   ];
 
-  const activeStep = steps.findIndex((step) => step.status === task.status);
+  const isCancelled = task.status === "CANCELLED";
+  const isReturned = task.status === "RETURNED";
+
+  const activeStep = steps.findIndex(
+    (step) => step.status === (isReturned ? "IN_PROGRESS" : task.status),
+  );
 
   function openAction(value: Action) {
+    if (taskClosed || !value || !allowedActions[value]) return;
     setReason("");
     setError("");
     setNotice("");
@@ -125,7 +164,54 @@ export function TaskDetailPage() {
     setAction(value);
   }
 
+  const reasonRequired =
+    action === "cancel" ||
+    action === "return" ||
+    (action === "deadline" && user?.role === "FINAL_SIGNER");
+
+  const reasonMissing =
+    reasonRequired && !reason.trim();
+
+  const deadlineMissing =
+    action === "deadline" && !deadline;
+
+  const reportMissing =
+    action === "submit" &&
+    task.requirement === "TEXT_ONLY" &&
+    !(reportText || task.reportText || "").trim();
+
+  const actionInvalid =
+    reasonMissing ||
+    deadlineMissing ||
+    reportMissing;
+
+  const reasonLabel =
+    action === "cancel"
+      ? "Bekor qilish sababi"
+      : action === "return"
+        ? "Qaytarish sababi"
+        : "Muddatni o'zgartirish sababi";
+
+  const reasonHint =
+    action === "cancel"
+      ? "Topshiriqni bekor qilish sababini kiriting."
+      : action === "return"
+        ? "Topshiriqni qaytarish sababini kiriting."
+        : "Muddatni o'zgartirish sababini kiriting.";
+
   async function confirmAction() {
+    if (taskClosed || !action || !allowedActions[action]) return;
+    if (actionInvalid || busy) return;
+
+    if (action === "deadline") {
+      const timestamp = Date.parse(`${deadline}:00+05:00`);
+
+      if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
+        setError("Kelajakdagi ijro muddatini tanlang.");
+        return;
+      }
+    }
+
     if (!action || !task || !user || busy) return;
 
     try {
@@ -246,7 +332,8 @@ export function TaskDetailPage() {
 
         </dl>
 
-        <div className="mt-7 border-t pt-6">
+        {!isCancelled && (
+<div className="mt-7 border-t pt-6">
           <h2 className="mb-5 text-sm font-semibold">Ijro bosqichlari</h2>
 
           <ol className="grid gap-3 sm:grid-cols-5 sm:gap-0">
@@ -291,13 +378,13 @@ export function TaskDetailPage() {
                   </div>
 
                   <div>
-                    <p className="text-sm font-semibold">{step.label}</p>
+                    <p className="text-sm font-semibold">{isReturned && active ? "Tuzatishda" : step.label}</p>
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       {completed
                         ? "Yakunlandi"
                         : active
-                          ? "Joriy bosqich"
+                          ? (isReturned ? "Qayta ijroda" : "Joriy bosqich")
                           : "Kutilmoqda"}
                     </p>
                   </div>
@@ -306,6 +393,7 @@ export function TaskDetailPage() {
             })}
           </ol>
         </div>
+          )}
       </header>
 
       {delay && (
@@ -324,17 +412,51 @@ export function TaskDetailPage() {
         </div>
       )}
 
-      {task.returnReason && task.status === "RETURNED" && (
-        <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-orange-800">
-          <p className="font-semibold">Qaytarish sababi</p>
-          <p className="mt-1 text-sm">{task.returnReason}</p>
+      {isReturned && (
+        <div className="flex items-start gap-4 rounded-2xl border border-[#eadbb9] bg-[#faf5e9] p-5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f1e5ca] text-[#976f2b]">
+            <Clock3 size={22} />
+          </div>
+
+          <div className="min-w-0">
+            <p className="font-semibold text-[#805f29]">
+              Topshiriq tuzatishga qaytarilgan
+            </p>
+
+            {task.returnReason && (
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-[#826d48]">
+                {task.returnReason}
+              </p>
+            )}
+
+            {user.role === "EXECUTOR" && (
+              <p className="mt-2 text-xs text-[#917544]">
+                Kamchiliklarni bartaraf etib, hisobotni qayta topshiring.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
-      {task.cancellationReason && (
-        <div className="rounded-xl border bg-slate-100 p-4 text-slate-700">
-          <p className="font-semibold">Bekor qilish sababi</p>
-          <p className="mt-1 text-sm">{task.cancellationReason}</p>
+      {isCancelled && (
+        <div className="flex items-start gap-4 rounded-2xl border border-[#ecd8d5] bg-[#fbf2f0] p-5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f5e0dc] text-[#ad5049]">
+            <span aria-hidden="true" className="text-2xl font-medium">
+              ×
+            </span>
+          </div>
+
+          <div className="min-w-0">
+            <p className="font-semibold text-[#9d4540]">
+              Topshiriq bekor qilingan
+            </p>
+
+            {task.cancellationReason && (
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6 text-[#885b56]">
+                {task.cancellationReason}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -654,77 +776,76 @@ export function TaskDetailPage() {
 
         <aside className="space-y-5">
           {/* Actions */}
-          <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
-            <h2 className="text-base font-semibold tracking-tight">
-              Topshiriq amallari
-            </h2>
+          {!taskClosed && hasAvailableActions && (
+            <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
+              <h2 className="text-base font-semibold tracking-tight">
+                Topshiriq amallari
+              </h2>
 
-            <div className="mt-4 space-y-3">
-              {user.role === "EXECUTOR" && task.status === "NEW" && (
-                <button
-                  onClick={() => openAction("accept")}
-                  className="min-h-12 w-full rounded-lg bg-primary font-medium text-white"
-                >
-                  Qabul qildim
-                </button>
-              )}
-
-              {user.role === "EXECUTOR" &&
-                ["IN_PROGRESS", "RETURNED"].includes(task.status) && (
+              <div className="mt-4 space-y-3">
+                {canAccept && (
                   <button
+                    type="button"
+                    onClick={() => openAction("accept")}
+                    className="min-h-12 w-full rounded-2xl bg-primary font-medium text-white transition hover:bg-primary/90"
+                  >
+                    Qabul qildim
+                  </button>
+                )}
+
+                {canSubmit && (
+                  <button
+                    type="button"
                     onClick={() => openAction("submit")}
-                    className="min-h-12 w-full rounded-lg bg-primary font-medium text-white"
+                    className="min-h-12 w-full rounded-2xl bg-primary font-medium text-white transition hover:bg-primary/90"
                   >
                     Hisobotni topshirish
                   </button>
                 )}
 
-              {canSign && (
-                <>
+                {canSign && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAction("sign")}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary font-medium text-white transition hover:bg-primary/90"
+                    >
+                      <PenLine size={18} />
+                      Imzolash
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openAction("return")}
+                      className="min-h-11 w-full rounded-2xl border border-[#e5d6b4] bg-[#f7efdd] text-sm font-medium text-[#805f29] hover:bg-[#efe1c5]"
+                    >
+                      Tuzatishga qaytarish
+                    </button>
+                  </>
+                )}
+
+                {canChangeDeadline && (
                   <button
-                    onClick={() => openAction("sign")}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-white"
+                    type="button"
+                    onClick={() => openAction("deadline")}
+                    className="min-h-11 w-full rounded-2xl border text-sm font-medium transition hover:bg-muted"
                   >
-                    <PenLine size={18} />
-                    Imzolash
+                    Muddatni o'zgartirish
                   </button>
+                )}
 
+                {canCancel && (
                   <button
-                    onClick={() => openAction("return")}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50"
-                  >
-                    <RotateCcw size={17} />
-                    Qaytarish
-                  </button>
-                </>
-              )}
-
-              {hasPermission(user.role, PERMISSIONS.CHANGE_DEADLINE) && (
-                <button
-                  onClick={() => openAction("deadline")}
-                  className="min-h-11 w-full rounded-lg border text-sm font-medium hover:bg-slate-50"
-                >
-                  Muddatni o'zgartirish
-                </button>
-              )}
-
-              {hasPermission(user.role, PERMISSIONS.CANCEL_TASK) &&
-                task.status !== "CANCELLED" && (
-                  <button
+                    type="button"
                     onClick={() => openAction("cancel")}
-                    className="min-h-11 w-full rounded-lg border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50"
+                    className="min-h-11 w-full rounded-2xl border border-red-200 text-sm font-medium text-red-600 transition hover:bg-red-50"
                   >
                     Topshiriqni bekor qilish
                   </button>
                 )}
-
-              {task.status === "COMPLETED" && (
-                <div className="rounded-lg bg-emerald-50 p-4 text-sm font-medium text-emerald-700">
-                  Ikki bosqichli tasdiqlash yakunlangan.
-                </div>
-              )}
-            </div>
-          </section>
+              </div>
+            </section>
+          )}
 
           {/* Signatures */}
           <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
@@ -826,11 +947,11 @@ export function TaskDetailPage() {
               </button>
 
               <button
-                disabled={busy}
+                disabled={busy || actionInvalid}
                 onClick={confirmAction}
                 className={action === "cancel"
-                  ? "min-h-11 rounded-xl bg-destructive px-5 font-medium text-white"
-                  : "min-h-11 rounded-xl bg-primary px-5 font-medium text-white"}
+                  ? "min-h-11 rounded-xl bg-destructive px-5 font-medium text-white transition-all disabled:cursor-not-allowed disabled:bg-[#e5e7e6] disabled:text-[#87908c]"
+                  : "min-h-11 rounded-xl bg-primary px-5 font-medium text-white transition-all disabled:cursor-not-allowed disabled:bg-[#dce4e0] disabled:text-[#60756d]"}
               >
                 {busy ? "Bajarilmoqda..." : "Tasdiqlash"}
               </button>
@@ -841,7 +962,7 @@ export function TaskDetailPage() {
           {action === "deadline" && (
             <div className="mb-4">
               <label className="mb-2 block text-sm font-medium">
-                Yangi ijro muddati
+                Yangi ijro muddati <span className="text-destructive">*</span>
               </label>
 
               <input
@@ -854,19 +975,55 @@ export function TaskDetailPage() {
           )}
 
           {["return", "cancel", "deadline"].includes(action) && (
-            <div>
-              <label className="mb-2 block text-sm font-medium">
-                Amal sababi
+            <div className="space-y-2">
+              <label
+                htmlFor="task-action-reason"
+                className="block text-sm font-medium text-[#304943]"
+              >
+                {reasonLabel}
+
+                {reasonRequired ? (
+                  <span className="ml-1 text-[#bd4646]">*</span>
+                ) : (
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    (ixtiyoriy)
+                  </span>
+                )}
               </label>
 
               <textarea
+                id="task-action-reason"
                 rows={4}
+                disabled={busy}
+                required={reasonRequired}
+                aria-required={reasonRequired}
+                aria-describedby={
+                  reasonMissing ? "reason-hint" : undefined
+                }
                 value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="Sababni yozing..."
-                className="w-full rounded-xl border p-4"
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setError("");
+                }}
+                placeholder={reasonLabel + "ni yozing..."}
+                className="min-h-28 w-full resize-y rounded-2xl border border-[#d9dfda] bg-[#f8f9f5] p-4 text-sm leading-6 outline-none transition focus:border-[#176b5f] focus:ring-4 focus:ring-[#176b5f]/10 disabled:opacity-60"
               />
+
+              {reasonMissing && (
+                <p
+                  id="reason-hint"
+                  className="text-xs leading-5 text-muted-foreground"
+                >
+                  {reasonHint}
+                </p>
+              )}
             </div>
+          )}
+
+          {reportMissing && (
+            <p className="rounded-xl border border-[#eadcba] bg-[#faf3e3] p-3 text-sm text-[#886929]">
+              Hisobotni topshirish uchun avval hisobot matnini kiriting.
+            </p>
           )}
 
           {["accept", "submit", "sign"].includes(action) && (
