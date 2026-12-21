@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 
 import { organizationService } from "@/services/organization/organization.service";
-import { demoEnabled } from "@/stores/auth/session.store";
+
 
 import type {
   OrganizationModule,
@@ -13,7 +13,7 @@ import type {
   OrganizationFilters,
 } from "@/features/organization/types/organization.types";
 
-const mode = demoEnabled ? "demo" : "api";
+const mode = "api";
 
 export function useOrganizationList(
   module: OrganizationModule,
@@ -41,19 +41,17 @@ export function useOrganizationSave(
       id?: string;
       form: OrganizationForm;
       partial?: boolean;
-    }) => id && !demoEnabled && !partial
+    }) => id && !partial
       ? organizationService.update(module, id, form)
       : organizationService.save(module, form, id),
 
     onSuccess: async () => {
-      const keys = demoEnabled
-        ? ["directions", "mahallas", "groups"]
-        : ["directions", "mahallas", "groups", "users", "audit"];
+      const keys = ["directions", "mahallas", "groups", "users", "audit", "tasks", "dashboard"];
 
       await Promise.all(
         keys.map((key) =>
           queryClient.invalidateQueries({
-            queryKey: demoEnabled ? [key, mode] : [key],
+            queryKey: [key],
           }),
         ),
       );
@@ -95,7 +93,7 @@ export function useOrganizationDetail(
     queryKey: [module, "detail", id],
     queryFn: ({ signal }) =>
       organizationService.retrieve(module, id!, signal),
-    enabled: Boolean(id) && !demoEnabled,
+    enabled: Boolean(id),
     staleTime: 0,
     refetchOnMount: "always",
   });

@@ -3,7 +3,7 @@ import { mahallasService } from "@/services/mahallas/mahallas.service";
 import { groupsService } from "@/services/groups/groups.service";
 import { usersService } from "@/services/users/users.service";
 
-import { demoEnabled } from "@/stores/auth/session.store";
+
 
 import type {
   OrganizationModule,
@@ -97,34 +97,6 @@ export const organizationService = {
   ): Promise<OrganizationResult> {
     const pageSize = 15;
 
-    if (demoEnabled) {
-      const { getDemoRecords } = await import(
-        "@/mocks/organization/organization.mock"
-      );
-
-      const search = filters.search.trim().toLowerCase();
-
-      const rows = getDemoRecords(module).filter((item) =>
-        [
-          item.name,
-          item.code,
-          item.telegram_id,
-          item.manager_name,
-          item.deputy_name,
-        ].some((value) =>
-          value?.toLowerCase().includes(search),
-        ),
-      );
-
-      const start = (filters.page - 1) * pageSize;
-
-      return {
-        count: rows.length,
-        hasNext: start + pageSize < rows.length,
-        hasPrevious: filters.page > 1,
-        results: rows.slice(start, start + pageSize),
-      };
-    }
 
     const params = {
       page: filters.page,
@@ -152,13 +124,6 @@ export const organizationService = {
     form: OrganizationForm,
     id?: string,
   ): Promise<OrganizationRecord> {
-    if (demoEnabled) {
-      const { saveDemoRecord } = await import(
-        "@/mocks/organization/organization.mock"
-      );
-
-      return saveDemoRecord(module, form, id);
-    }
 
     if (module === "directions") {
       const payload = {
@@ -202,19 +167,6 @@ export const organizationService = {
     search: string,
     signal?: AbortSignal,
   ): Promise<OrganizationOption[]> {
-    if (demoEnabled) {
-      const { demoStaff } = await import(
-        "@/mocks/organization/organization.mock"
-      );
-
-      return demoStaff.filter(
-        (person) =>
-          (!deputiesOnly || person.role === "DEPUTY") &&
-          person.name.toLowerCase().includes(
-            search.toLowerCase(),
-          ),
-      );
-    }
 
     const response = await usersService.usersList(
       {
