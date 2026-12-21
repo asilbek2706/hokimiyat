@@ -1,3 +1,4 @@
+import axios from "axios";
 import { LiveCamera } from "../../shared/components/files/live-camera";
 import { Camera, FolderOpen } from "lucide-react";
 import { useState } from "react";
@@ -44,8 +45,41 @@ export function UploadDocumentDialog({
 
   const existing = selected?.documents.some((item) => item.name === file?.name);
 
+  if (available.length === 0) {
+    return (
+      <OfficeDialog
+        title="Hujjat yuklash"
+        onClose={onClose}
+        footer={
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded-2xl bg-primary px-6 text-sm font-medium text-white transition hover:bg-primary/90"
+          >
+            Tushunarli
+          </button>
+        }
+      >
+        <div className="flex flex-col items-center px-4 py-8 text-center">
+          <div className="mb-5 flex size-16 items-center justify-center rounded-2xl bg-[#e3eee9] text-[#176b5f]">
+            <FolderOpen size={30} strokeWidth={1.7} />
+          </div>
+
+          <h3 className="text-base font-semibold text-[#173e3b]">
+            Faol topshiriqlar mavjud emas
+          </h3>
+
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            Yangi topshiriq ijrochi tomonidan qabul qilingandan
+            so'ng unga hujjat biriktirish mumkin.
+          </p>
+        </div>
+      </OfficeDialog>
+    );
+  }
+
   async function submit() {
-    if (!selected || !file || loading) return;
+    if (!selected || !file || !file.size || loading) return;
 
     setLoading(true);
     setError("");
@@ -85,15 +119,36 @@ export function UploadDocumentDialog({
       });
 
       await queryClient.invalidateQueries({
-        queryKey: ["tasks"],
+        queryKey: ["tasks", "full-registry"],
       });
       onUploaded();
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Faylni yuklashda xatolik yuz berdi.",
-      );
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+
+        setError(
+          !status
+            ? "Server bilan bog'lanib bo'lmadi."
+            : status === 401
+              ? "Sessiya tugagan. Qayta tizimga kiring."
+              : status === 403
+                ? "Hujjat yuklashga ruxsatingiz yo'q."
+                : status === 404
+                  ? "Topshiriq topilmadi."
+                  : status === 413
+                    ? "Fayl hajmi ruxsat etilgan chegaradan oshgan."
+                    : status === 400
+                      ? "Fayl formati, hajmi va topshiriq talablarini tekshiring."
+                      : "Hujjat yuklanmadi. Qayta urinib ko'ring.",
+        );
+      } else {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Faylni yuklashda xatolik yuz berdi.",
+        );
+      }
+
     } finally {
       setLoading(false);
     }
@@ -119,7 +174,7 @@ export function UploadDocumentDialog({
 
           <button
             type="button"
-            disabled={!selected || !file || loading}
+            disabled={!selected || !file || !file.size || loading}
             onClick={submit}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
