@@ -506,3 +506,70 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Office Combobox Floating Dropdown */
+
+.office-combobox-dropdown {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bdcec4 transparent;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-5px) scale(0.98);
+  transform-origin: top center;
+
+  transition:
+    opacity 160ms ease,
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 160ms;
+}
+
+.office-combobox-dropdown[data-placement="top"] {
+  transform-origin: bottom center;
+  transform: translateY(5px) scale(0.98);
+}
+
+.office-combobox-dropdown[data-state="open"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.office-combobox-dropdown::-webkit-scrollbar {
+  width: 5px;
+}
+
+.office-combobox-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.office-combobox-dropdown::-webkit-scrollbar-thumb {
+  background: #bdcec4;
+  border-radius: 999px;
+}
+
+.office-combobox-dropdown::-webkit-scrollbar-thumb:hover {
+  background: #8fa99a;
+}
+
+@starting-style {
+  .office-combobox-dropdown[data-state="open"] {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+
+  .office-combobox-dropdown[data-state="open"][data-placement="top"] {
+    transform: translateY(5px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-combobox-dropdown {
+    transition: none;
+  }
+}
