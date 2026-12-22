@@ -197,8 +197,180 @@ export function DocumentsPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-[20px] border bg-card">
-        <div className="flex gap-1 overflow-x-auto border-b px-4 pt-2">
+      <div className="rounded-[20px] border bg-card lg:overflow-hidden">
+        
+        <div className="mobile-document-toolbar space-y-3 p-3 lg:hidden">
+          <div className="min-w-0">
+            <SearchInput
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              placeholder="Hujjatni qidirish..."
+              className="w-full min-w-0"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="rounded-full bg-[#e5eee8] px-3 py-1.5 text-xs font-semibold text-primary">
+              {filtered.length} ta hujjat
+            </span>
+
+            <ExportButtons
+                filename="Elektron-hujjatlar"
+                report={{
+                  title: "Elektron hujjatlar reyestri",
+                  description: [
+                    `Jami: ${filtered.length} ta`,
+                    `Davr: ${from || "Barchasi"} — ${to || "Barchasi"}`,
+                    `Manba: ${channel || "Barchasi"}`,
+                    `Qidiruv: ${search || "—"}`,
+                    `Format: ${tabs.find(item => item.value === type)?.label}`,
+                    version === "latest"
+                      ? "Oxirgi versiyalar"
+                      : "Barcha versiyalar",
+                  ].join(" · "),
+
+                  columns: [
+                    "Hujjat",
+                    "Topshiriq",
+                    "Yuklagan shaxs",
+                    "Sana",
+                    "Manba",
+                    "Versiya",
+                    "Holat",
+                  ],
+
+                  rows: filtered.map(({ file, task }) => [
+                    file.name,
+                    `${task.number} · ${task.title}`,
+                    file.uploadedBy,
+                    formatDate(file.uploadedAt),
+                    channels[file.channel],
+                    `v${file.version}`,
+                    file.scanStatus === "SAFE"
+                      ? "Tekshirilgan"
+                      : file.scanStatus === "PENDING"
+                        ? "Kutilmoqda"
+                        : "Rad etilgan",
+                  ]),
+                }}
+              />
+          </div>
+
+          <details className="group rounded-2xl border bg-[#f7f9f6]">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+              <span>
+                Filtrlar
+                {(type !== "all" || channel || version !== "latest" || from || to) && (
+                  <span className="ml-2 rounded-full bg-[#176b5f] px-2 py-0.5 text-[11px] text-white">
+                    Faol
+                  </span>
+                )}
+              </span>
+
+              <span className="text-lg transition-transform group-open:rotate-180">
+                ⌄
+              </span>
+            </summary>
+
+            <div className="grid min-w-0 gap-3 border-t p-3">
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+                Hujjat turi
+
+                <select
+                  value={type}
+                  className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base"
+                  onChange={(event) => {
+                    const selected = tabs.find(
+                      (item) => item.value === event.target.value
+                    );
+
+                    if (selected) setType(selected.value);
+
+                    setPage(1);
+                  }}
+                >
+                  {tabs.map((tab) => (
+                    <option key={tab.value} value={tab.value}>
+                      {tab.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-xs font-medium">
+                Manba
+
+                <select
+                  value={channel}
+                  className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base"
+                  onChange={(event) => {
+                    setChannel(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Barcha manbalar</option>
+                  <option value="TELEGRAM">Telegram</option>
+                  <option value="WEB">Web platforma</option>
+                  <option value="TABLET">Planshet</option>
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-xs font-medium">
+                Versiyalar
+
+                <select
+                  value={version}
+                  className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base"
+                  onChange={(event) => {
+                    setVersion(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="latest">Oxirgi versiyalar</option>
+                  <option value="all">Barcha versiyalar</option>
+                </select>
+              </label>
+
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+                Boshlanish sanasi
+
+                <input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base"
+                  onChange={(event) => {
+                    setFrom(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+                Tugash sanasi
+
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  className="min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 text-base"
+                  onChange={(event) => {
+                    setTo(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+
+              <FilterReset onClick={reset} />
+            </div>
+          </details>
+        </div>
+
+        <div className="hidden lg:block">
+          <div className="flex gap-1 overflow-x-auto border-b px-4 pt-2">
           {tabs.map((tab) => {
             const count =
               tab.value === "all"
@@ -340,6 +512,9 @@ export function DocumentsPage() {
           </div>
         </div>
 
+        
+        </div>
+
         {!rows.length ? (
           <EmptyState
             icon={FileText}
@@ -371,7 +546,7 @@ setPreview(file);
                 return (
                   <article
                     key={`${task.id}-${file.id}`}
-                    className="grid min-w-0 grid-cols-1 gap-4 px-4 py-4 transition-colors hover:bg-accent/25 md:grid-cols-2 xl:grid-cols-[2fr_1.6fr_1.2fr_1fr_1fr_208px] xl:items-center xl:px-5"
+                    className="grid min-w-0 grid-cols-1 gap-2.5 px-3.5 py-3.5 transition-colors hover:bg-accent/25 lg:grid-cols-2 lg:gap-4 lg:px-4 lg:py-4 xl:grid-cols-[2fr_1.6fr_1.2fr_1fr_1fr_208px] xl:items-center xl:px-5"
                   >
                     <button
                       type="button"
@@ -402,12 +577,27 @@ setPreview(file);
                         <ArrowUpRight size={14} />
                       </Link>
 
-                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                      <p className="mt-0.5 line-clamp-1 text-xs leading-4 text-muted-foreground lg:mt-1 lg:line-clamp-2 lg:leading-5">
                         {task.title}
                       </p>
                     </div>
 
-                    <div className="min-w-0">
+                    
+                    <details className="rounded-xl bg-muted/60 px-3 lg:hidden">
+                      <summary className="flex min-h-11 cursor-pointer items-center justify-between text-xs font-medium text-muted-foreground">
+                        Fayl ma’lumotlari
+                        <span>⌄</span>
+                      </summary>
+
+                      <div className="space-y-1 pb-3 text-xs text-muted-foreground">
+                        <p className="break-words">{file.uploadedBy}</p>
+                        <p>{channels[file.channel]}</p>
+                        <p>{formatDate(file.uploadedAt)}</p>
+                      </div>
+                    </details>
+
+                    <div className="hidden lg:contents">
+                      <div className="min-w-0">
                       <p className="break-words text-sm">{file.uploadedBy}</p>
 
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -417,6 +607,9 @@ setPreview(file);
 
                     <div className="text-sm text-muted-foreground">
                       {formatDate(file.uploadedAt)}
+                    </div>
+
+                    
                     </div>
 
                     <OfficeBadge
@@ -436,7 +629,7 @@ setPreview(file);
                           : "Rad etilgan"}
                     </OfficeBadge>
 
-                    <div className="flex flex-wrap items-center gap-1.5 xl:justify-end">
+                    <div className="flex flex-wrap items-center gap-2 lg:gap-1.5 xl:justify-end">
                     <OfficeTooltip label="Hujjatni ko'rish">
                       <button
                         type="button"

@@ -1,3 +1,5 @@
+import { MobileNavigation } from "@/app/layouts/mobile-navigation";
+import "@/shared/styles/layout.css";
 import { EmployeeStatusDialog } from "@/features/users/components/employee-status-dialog";
 import { UserRoundCheck, UserRoundX } from "lucide-react";
 import { ProfileDropdown } from "@/features/profile/components/profile-dropdown";
@@ -145,10 +147,10 @@ function DirectoryContent({ section }: { section: Section }) {
   const Icon = section.icon;
 
   return (
-    <section className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="min-w-0 space-y-3 lg:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-[#173e3b]">
+          <h2 className="text-xl lg:text-2xl font-semibold tracking-tight text-[#173e3b]">
             {section.label}
           </h2>
 
@@ -186,7 +188,7 @@ function DirectoryContent({ section }: { section: Section }) {
           <button
             type="button"
             onClick={() => setOrganizationEditor({})}
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#176b5f] px-5 text-sm font-semibold text-[#faf9f4] shadow-sm transition hover:bg-[#12564d]"
+            className="inline-flex min-h-11 lg:min-h-12 items-center gap-2 rounded-2xl bg-[#176b5f] px-3 lg:px-5 text-sm font-semibold text-[#faf9f4] shadow-sm transition hover:bg-[#12564d]"
           >
             <Plus size={19} />
 
@@ -221,7 +223,7 @@ function DirectoryContent({ section }: { section: Section }) {
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-[#cadbd1] bg-[#e6efe8] px-5 text-sm font-semibold text-[#176b5f] transition hover:bg-[#d8e8dc]"
+            className="inline-flex min-h-11 lg:min-h-12 items-center gap-2 rounded-2xl border border-[#cadbd1] bg-[#e6efe8] px-3 lg:px-5 text-sm font-semibold text-[#176b5f] transition hover:bg-[#d8e8dc]"
           >
             <FileSpreadsheet size={19} />
             Excel import
@@ -230,7 +232,7 @@ function DirectoryContent({ section }: { section: Section }) {
           <button
             type="button"
             onClick={() => setEditor({})}
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#176b5f] px-5 text-sm font-semibold text-[#faf9f4] shadow-sm transition hover:bg-[#12564d]"
+            className="inline-flex min-h-11 lg:min-h-12 items-center gap-2 rounded-2xl bg-[#176b5f] px-3 lg:px-5 text-sm font-semibold text-[#faf9f4] shadow-sm transition hover:bg-[#12564d]"
           >
             <UserPlus size={19} />
             Xodim qo'shish
@@ -289,8 +291,8 @@ function DirectoryContent({ section }: { section: Section }) {
         />
       )}
 
-      <div className="overflow-hidden rounded-[24px] border bg-card">
-        <div className="border-b p-4">
+      <div className="overflow-hidden rounded-[18px] lg:rounded-[24px] border bg-card">
+        <div className="border-b p-3 lg:p-4">
           <label className="flex min-h-12 items-center gap-3 rounded-2xl border bg-background/60 px-4 transition focus-within:border-[#176b5f] focus-within:ring-2 focus-within:ring-[#176b5f]/10">
             <Search size={19} className="shrink-0 text-muted-foreground" />
 
@@ -330,7 +332,7 @@ function DirectoryContent({ section }: { section: Section }) {
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:grid">
+            <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] gap-5 border-b bg-[#eef1ed] px-6 py-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
               <span>Nomi</span>
               <span>{section.association}</span>
               <span>Holati</span>
@@ -341,7 +343,7 @@ function DirectoryContent({ section }: { section: Section }) {
               {query.data.rows.map((row) => (
                 <div
                   key={row.id}
-                  className="grid items-center gap-3 px-5 py-4 transition-colors hover:bg-[#edf4f0] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] md:gap-5 md:px-6"
+                  className="grid min-w-0 items-center gap-2 px-3 py-3 lg:gap-3 lg:px-5 lg:py-4 transition-colors hover:bg-[#edf4f0] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_130px_156px] lg:gap-5 lg:px-6"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#e3eee9] text-[#176b5f]">
@@ -388,7 +390,7 @@ function DirectoryContent({ section }: { section: Section }) {
                     {row.association}
                   </p>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 md:contents">
+                  <div className="flex flex-wrap items-center justify-between gap-3 lg:contents">
                   <span
                     className={cn(
                       "inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold",
@@ -488,7 +490,7 @@ function DirectoryContent({ section }: { section: Section }) {
               ))}
             </div>
 
-            <div className="flex items-center justify-between border-t px-5 py-4">
+            <div className="flex items-center justify-between border-t px-3 py-3 lg:px-5 lg:py-4">
               <span className="text-sm text-muted-foreground">
                 {filters.page}-sahifa
               </span>
@@ -646,7 +648,7 @@ export function ConnectedAdministration() {
   ];
 
   return (
-    <div className="min-h-dvh bg-[#eef1ed] p-3 xl:p-4">
+    <div className="min-h-dvh bg-[#eef1ed] p-3 pb-[125px] lg:pb-3 xl:p-4">
       <div
         className={cn(
           "mx-auto grid max-w-[1920px] items-start gap-3 xl:gap-5 transition-[grid-template-columns] duration-300",
@@ -669,7 +671,7 @@ export function ConnectedAdministration() {
           id="admin-sidebar"
           aria-label="Administrator navigatsiyasi"
           className={cn(
-            "flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-white/10 bg-[#173e3b] text-[#f5f3eb]",
+            "hidden lg:flex min-w-0 flex-col overflow-hidden rounded-[26px] border border-white/10 bg-[#173e3b] text-[#f5f3eb]",
             "shadow-[0_10px_35px_rgba(23,62,59,0.13)]",
             "fixed inset-y-3 left-3 z-[70] w-[min(290px,calc(100vw-32px))]",
             "transition-[translate,visibility] duration-300 ease-out",
@@ -790,8 +792,8 @@ export function ConnectedAdministration() {
           </div>
         </aside>
 
-        <main inert={adminMobileOpen} className="min-w-0 space-y-5">
-          <header className="sticky top-3 xl:top-4 z-30 flex min-h-[76px] items-center justify-between gap-3 rounded-[24px] border bg-[#faf9f5]/95 px-4 shadow-[0_4px_18px_rgba(23,62,59,0.035)] backdrop-blur-xl sm:px-5">
+        <main inert={adminMobileOpen} className="min-w-0 space-y-3 lg:space-y-5">
+          <header className="hidden lg:flex sticky top-3 xl:top-4 z-30 min-h-[76px] items-center justify-between gap-3 rounded-[24px] border bg-[#faf9f5]/95 px-4 shadow-[0_4px_18px_rgba(23,62,59,0.035)] backdrop-blur-xl sm:px-5">
             <div className="flex min-w-0 items-center gap-4">
               <button
                 id="admin-sidebar-toggle"
@@ -869,6 +871,22 @@ export function ConnectedAdministration() {
           )}
         </main>
       </div>
+      {user && (
+        <MobileNavigation
+          role={user.role}
+          groups={[
+            {
+              title: "Tizim boshqaruvi",
+              items: navigation.map((item) => ({
+                ...item,
+                roles: [user.role],
+              })),
+            },
+          ]}
+          taskCount={0}
+          approvalCount={0}
+        />
+      )}
     </div>
   );
 }

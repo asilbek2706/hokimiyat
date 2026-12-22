@@ -29,9 +29,9 @@ export function MetricCard({
 }: MetricCardProps) {
   const content = (
     <>
-      <div className="flex items-center justify-between gap-3">
+      <div className="office-metric-header flex items-center justify-between gap-3">
         <div
-          className={`flex size-11 shrink-0 items-center justify-center rounded-[15px] ${colors[color]}`}
+          className={`office-metric-icon flex size-11 shrink-0 items-center justify-center rounded-[15px] ${colors[color]}`}
         >
           <Icon size={22} strokeWidth={1.8} />
         </div>
@@ -44,11 +44,11 @@ export function MetricCard({
         )}
       </div>
 
-      <p className="mt-4 text-[13px] font-medium text-muted-foreground">
+      <p className="office-metric-label mt-4 text-[13px] font-medium text-muted-foreground">
         {label}
       </p>
 
-      <p className="mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums">
+      <p className="office-metric-value mt-1.5 text-[28px] font-semibold leading-tight tracking-tight tabular-nums">
         {value}
       </p>
 
@@ -61,7 +61,7 @@ export function MetricCard({
   );
 
   const style =
-    "group min-w-0 rounded-[20px] border bg-card p-5 text-left transition-all duration-200";
+    "office-metric-card group min-w-0 rounded-[20px] border bg-card p-5 text-left transition-all duration-200";
 
   if (onClick) {
     return (

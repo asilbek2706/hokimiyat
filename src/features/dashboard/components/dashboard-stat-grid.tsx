@@ -8,7 +8,7 @@ export function DashboardStatGrid({
   children,
 }: DashboardStatGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+    <div className="dashboard-compact-grid grid grid-cols-3 gap-2 lg:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
       {children}
     </div>
   );

@@ -301,7 +301,7 @@ export function ApprovalsPage() {
       {/* Workbench */}
       <div className="grid items-start gap-5 xl:grid-cols-[345px_minmax(0,1fr)]">
         {/* Queue list */}
-        <section className="overflow-hidden rounded-xl border bg-card">
+        <section className="min-w-0 overflow-hidden rounded-[20px] border bg-card lg:rounded-xl">
           <header className="border-b p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Topshiriqlar</h2>
@@ -482,21 +482,21 @@ export function ApprovalsPage() {
                 </Link>
               </div>
 
-              <h2 className="mt-4 text-xl font-semibold leading-7">
+              <h2 className="mt-2 break-words text-base font-semibold leading-6 lg:mt-4 lg:text-xl lg:leading-7">
                 {task.title}
               </h2>
 
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-muted-foreground lg:mt-3 lg:leading-6">
                 {task.description}
               </p>
 
-              <div className="mt-6 grid gap-4 border-t pt-5 sm:grid-cols-2">
+              <div className="mt-4 grid min-w-0 grid-cols-2 gap-3 border-t pt-3 lg:mt-6 lg:gap-4 lg:pt-5 [&>div]:min-w-0 [&_p]:break-words">
                 <div>
                   <p className="text-xs text-muted-foreground">
                     Mas'ul ijrochi
                   </p>
 
-                  <p className="mt-1 text-sm font-medium">
+                  <p className="mt-1 break-words text-xs font-semibold lg:text-sm lg:font-medium">
                     {
                       task.executorName
                     }
@@ -506,7 +506,7 @@ export function ApprovalsPage() {
                 <div>
                   <p className="text-xs text-muted-foreground">Yo'nalish</p>
 
-                  <p className="mt-1 text-sm font-medium">
+                  <p className="mt-1 break-words text-xs font-semibold lg:text-sm lg:font-medium">
                     {
                       task.directionName
                     }
@@ -532,14 +532,14 @@ export function ApprovalsPage() {
                     Kutilgan hisobot
                   </p>
 
-                  <p className="mt-1 text-sm font-medium">
+                  <p className="mt-1 break-words text-xs font-semibold lg:text-sm lg:font-medium">
                     {requirementLabels[task.requirement]}
                   </p>
                 </div>
               </div>
 
               {isFinal && (
-                <div className="mt-5 rounded-lg border border-[#cadfd3] bg-accent p-4">
+                <div className="mt-3 rounded-2xl border border-[#cadfd3] bg-accent p-3 lg:mt-5 lg:p-4">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 size={19} className="text-primary" />
                     <span className="text-sm font-medium text-primary">
@@ -563,8 +563,8 @@ export function ApprovalsPage() {
             </article>
 
             {/* Documents */}
-            <section className="overflow-hidden rounded-xl border bg-card">
-              <header className="flex items-center justify-between border-b p-5">
+            <section className="min-w-0 overflow-hidden rounded-[20px] border bg-card lg:rounded-xl">
+              <header className="flex items-center justify-between gap-2 border-b p-3.5 lg:p-5">
                 <div>
                   <h2 className="font-semibold">Hisobot hujjatlari</h2>
 
@@ -585,13 +585,13 @@ export function ApprovalsPage() {
 
               <div className="divide-y">
                 {documents.map((document) => (
-                  <div key={document.id} className="flex items-start gap-4 p-5">
-                    <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#eae7f3] text-[#796095]">
+                  <div key={document.id} className="flex min-w-0 items-start gap-2.5 p-3 lg:gap-4 lg:p-5">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#eae7f3] text-[#796095] lg:size-11">
                       <FileText size={22} />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="break-all text-sm font-semibold">
+                      <p className="break-all text-[13px] font-semibold leading-5 lg:text-sm">
                         {document.name}
                       </p>
 
@@ -615,7 +615,7 @@ export function ApprovalsPage() {
                       )}
                     </div>
 
-                    <button
+                    <button aria-label="Hujjatni ko‘rish"
                       onClick={() => {
                         setError(""); setPreview(document);
                         setPreviewOpened(false);
@@ -642,7 +642,7 @@ export function ApprovalsPage() {
                 )}
 
                 {!documents.length && !task.reportText && (
-                  <p className="p-8 text-center text-sm text-muted-foreground">
+                  <p className="p-5 text-center text-sm text-muted-foreground lg:p-8">
                     Hisobot mavjud emas.
                   </p>
                 )}
@@ -650,10 +650,10 @@ export function ApprovalsPage() {
             </section>
 
             {/* Main actions */}
-            <footer className="flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card p-4">
+            <footer className="grid grid-cols-2 gap-2 rounded-[18px] border bg-card p-2.5 lg:flex lg:flex-wrap lg:items-center lg:justify-end lg:gap-3 lg:p-4">
               <button
                 onClick={() => openAction("return")}
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#dcc69f] px-5 text-sm font-medium text-gold-foreground hover:bg-gold-soft"
+                className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#dcc69f] px-2 text-xs font-semibold text-gold-foreground hover:bg-gold-soft active:scale-[0.98] lg:gap-2 lg:px-5 lg:text-sm"
               >
                 <RotateCcw size={18} />
                 Qaytarish
@@ -661,7 +661,7 @@ export function ApprovalsPage() {
 
               <button
                 onClick={() => openAction("sign")}
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+                className="inline-flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-2 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 active:scale-[0.98] lg:gap-2 lg:px-6 lg:text-sm"
               >
                 <PenLine size={18} />
                 {isFinal ? "Yakuniy imzolash" : "Imzolash"}
@@ -669,7 +669,7 @@ export function ApprovalsPage() {
             </footer>
           </section>
         ) : (
-          <section className="rounded-xl border bg-card p-16 text-center">
+          <section className="rounded-2xl border bg-card px-4 py-8 text-center lg:p-16">
             <CheckCircle2 size={44} className="mx-auto mb-4 text-success" />
 
             <h2 className="font-semibold">Topshiriq tanlanmagan</h2>
@@ -732,7 +732,7 @@ export function ApprovalsPage() {
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 placeholder="Ijrochi nimani tuzatishi kerakligini yozing..."
-                className="w-full rounded-lg border p-4 text-sm"
+                className="w-full min-w-0 rounded-2xl border p-3 text-base lg:p-4 lg:text-sm"
               />
             </div>
           ) : (
@@ -834,7 +834,7 @@ export function ApprovalsPage() {
             </div>
           )}
 
-          <div className="mt-5 space-y-2 rounded-lg border bg-muted p-4 text-xs text-muted-foreground">
+          <div className="mt-3 space-y-2 rounded-xl border bg-muted p-3 text-xs text-muted-foreground lg:mt-5 lg:p-4">
             <p>Versiya: {preview.version}</p>
             <p className="break-all">SHA-256: {preview.checksum}</p>
           </div>

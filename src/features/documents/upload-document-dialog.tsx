@@ -91,7 +91,7 @@ export function UploadDocumentDialog({
         throw new Error("Surat boshqa topshiriqqa tegishli.");
       }
 
-      if (selected.requirement === "LIVE_PHOTO" && !capture) {
+      if (["PHOTO", "LIVE_PHOTO"].includes(selected.requirement) && !capture) {
         throw new Error("Jonli kamera orqali suratga oling.");
       }
 
@@ -156,7 +156,7 @@ export function UploadDocumentDialog({
 
   return (
     <OfficeDialog
-      title={mode === "camera" || selected?.requirement === "LIVE_PHOTO" ? "Jonli suratga olish" : "Hujjat yuklash"}
+      title={mode === "camera" || ["PHOTO", "LIVE_PHOTO"].includes(selected?.requirement ?? "") ? "Jonli suratga olish" : "Hujjat yuklash"}
       description={tasks.length === 1 ? tasks[0].title : "Hujjat yoki surat biriktiriladigan topshiriqni tanlang."}
       onClose={() => {
         if (!loading) onClose();
@@ -189,7 +189,7 @@ export function UploadDocumentDialog({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-3 lg:space-y-5">
         <div>
           <label
             htmlFor="upload-task"
@@ -226,8 +226,8 @@ export function UploadDocumentDialog({
         </div>
 
         {(selected || available.length > 0) && (
-          <div className="space-y-4">
-            {selected?.requirement !== "LIVE_PHOTO" && (
+          <div className="min-w-0 space-y-3 lg:space-y-4">
+            {!["PHOTO", "LIVE_PHOTO"].includes(selected?.requirement ?? "") && (
               <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#e9ede7] p-1.5">
                 {[
                   {
@@ -270,10 +270,10 @@ export function UploadDocumentDialog({
               </div>
             )}
 
-            {selected?.requirement === "LIVE_PHOTO" && (
-              <div className="flex items-center gap-3 rounded-2xl bg-[#f5ead3] p-4 text-sm text-[#805d25]">
+            {["PHOTO", "LIVE_PHOTO"].includes(selected?.requirement ?? "") && (
+              <div className="flex items-center gap-2 rounded-2xl bg-[#f5ead3] p-3 text-xs leading-5 text-[#805d25] lg:p-4 lg:text-sm">
                 <Camera size={20} className="shrink-0" />
-                Ushbu topshiriq uchun faqat jonli surat talab qilinadi.
+                Suratni hozir kamerada oling. Galereyadan yuklash mumkin emas.
               </div>
             )}
 
@@ -297,7 +297,7 @@ export function UploadDocumentDialog({
                   Yuqoridagi ro'yxatdan kerakli topshiriqni tanlang.
                 </p>
               </div>
-            ) : selected.requirement === "LIVE_PHOTO" || mode === "camera" ? (
+            ) : ["PHOTO", "LIVE_PHOTO"].includes(selected.requirement) || mode === "camera" ? (
               <LiveCamera
                 key={selected.id}
                 taskId={selected.id}

@@ -1,3 +1,4 @@
+import { ResponsiveFilterTabs } from "@/shared/components/navigation/responsive-filter-tabs";
 import { OfficeSelect } from "@/shared/components/forms/office-select";
 import { useEffect, useState } from "react";
 
@@ -101,15 +102,15 @@ export function ConnectedRegistrationPage() {
   const query = useRegistrationController(filters);
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-3 lg:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-[19px] bg-[#e2eee8] text-[#176b5f]">
+          <div className="flex size-11 lg:size-14 shrink-0 items-center justify-center rounded-[19px] bg-[#e2eee8] text-[#176b5f]">
             <Send size={26} strokeWidth={1.7} />
           </div>
 
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[#173e3b]">
+            <h1 className="text-xl lg:text-2xl font-semibold tracking-tight text-[#173e3b]">
               Telegram arizalari
             </h1>
 
@@ -143,9 +144,22 @@ export function ConnectedRegistrationPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-[24px] border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b p-5">
-          <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-[#edf0eb] p-1.5">
+      <div className="overflow-hidden rounded-[18px] lg:rounded-[24px] border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3 lg:gap-4 lg:p-5">
+                    <div className="w-full min-w-0 lg:hidden">
+            <ResponsiveFilterTabs
+              options={tabs}
+              value={filters.status ?? "ALL"}
+              onChange={(value) =>
+                setFilters((current) => ({
+                  ...current,
+                  page: 1,
+                  status: value === "ALL" ? undefined : value,
+                }))
+              }
+            />
+          </div>
+<div className="hidden max-w-full gap-1 overflow-x-auto rounded-2xl bg-[#edf0eb] p-1.5 lg:flex">
             {tabs.map((tab) => {
               const active =
                 (filters.status || "ALL") === tab.value;
@@ -187,8 +201,8 @@ export function ConnectedRegistrationPage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-b p-5">
-          <label className="flex flex-1 min-w-[220px] min-h-12 items-center gap-3 rounded-2xl border bg-[#f7f8f4] px-4 transition focus-within:border-[#176b5f] focus-within:ring-4 focus-within:ring-[#176b5f]/10">
+        <div className="grid grid-cols-2 items-center gap-2 border-b p-3 lg:flex lg:flex-wrap lg:gap-3 lg:p-5">
+          <label className="col-span-2 flex min-w-0 flex-1 min-h-11 lg:min-w-[220px] lg:min-h-12 items-center gap-3 rounded-2xl border bg-[#f7f8f4] px-4 transition focus-within:border-[#176b5f] focus-within:ring-4 focus-within:ring-[#176b5f]/10">
             <Search
               size={19}
               className="shrink-0 text-muted-foreground"
@@ -214,7 +228,7 @@ export function ConnectedRegistrationPage() {
                 page: 1,
               }))
             }
-            className="min-h-12 min-w-[160px]"
+            className="min-h-11 w-full min-w-0 lg:min-h-12 lg:w-auto lg:min-w-[160px]"
           >
             <option value="-created_at">Eng yangilari</option>
             <option value="created_at">Eng eskilari</option>
@@ -231,7 +245,7 @@ export function ConnectedRegistrationPage() {
                 page: 1,
               }))
             }
-            className="min-h-12"
+            className="min-h-11 w-full min-w-0 lg:min-h-12 lg:w-auto"
           >
             <option value="12">12 ta</option>
             <option value="25">25 ta</option>
@@ -276,10 +290,10 @@ export function ConnectedRegistrationPage() {
                     type="button"
                     key={item.id}
                     onClick={() => setSelected(item.id)}
-                    className="group grid w-full items-center gap-4 px-5 py-5 text-left transition hover:bg-[#eef5ef] lg:grid-cols-[1.3fr_1fr_1fr_150px_44px] lg:px-6"
+                    className="group grid w-full items-center gap-2 px-3 py-3 text-left lg:gap-4 lg:px-5 lg:py-5 transition hover:bg-[#eef5ef] lg:grid-cols-[1.3fr_1fr_1fr_150px_44px] lg:px-6"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#e5eee8] font-semibold text-[#176b5f]">
+                      <div className="flex size-10 lg:size-12 shrink-0 items-center justify-center rounded-2xl bg-[#e5eee8] font-semibold text-[#176b5f]">
                         {item.full_name.charAt(0).toUpperCase()}
                       </div>
 

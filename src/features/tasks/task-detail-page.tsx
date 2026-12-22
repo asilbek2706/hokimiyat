@@ -1,3 +1,5 @@
+import "./task-detail-responsive.css";
+import { TaskDisclosure } from "./task-disclosure";
 import { useConnectedTaskComments } from "@/controllers/tasks/use-connected-task-comments";
 import { ReviewDocumentViewer } from "../../shared/components/files/review-document-viewer";
 import { Camera as LiveCameraIcon } from "lucide-react";
@@ -261,7 +263,7 @@ export function TaskDetailPage() {
   }
 
   return (
-    <section className="w-full min-w-0 space-y-6">
+    <section className={`task-detail-responsive w-full min-w-0 space-y-3 lg:space-y-6 ${canSubmit ? "task-mobile-submit-flow" : ""}`}>
       {/* Page heading */}
       <Link
         to="/tasks"
@@ -271,7 +273,7 @@ export function TaskDetailPage() {
         Topshiriqlar reyestri
       </Link>
 
-      <header className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5 md:p-7">
+      <header className="min-w-0 rounded-[20px] border bg-card p-3.5 shadow-sm lg:p-7">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-primary">{task.number}</span>
 
@@ -284,17 +286,17 @@ export function TaskDetailPage() {
           )}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">
+        <h1 className="mt-2 break-words text-lg font-semibold leading-6 tracking-tight lg:mt-3 lg:text-3xl lg:leading-tight">
           {task.title}
         </h1>
 
-        <dl className="mt-5 grid gap-x-6 gap-y-4 rounded-2xl bg-muted p-4 sm:grid-cols-2 2xl:grid-cols-4">
+        <dl className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 rounded-2xl bg-muted p-3 lg:mt-5 lg:gap-x-6 lg:gap-y-4 lg:p-4 2xl:grid-cols-4 [&>div]:min-w-0 [&_dd]:break-words">
 
           <div>
             <dt className="text-xs text-muted-foreground">
               Topshiriq bergan
             </dt>
-            <dd className="mt-1 text-sm font-medium">
+            <dd className="mt-1 break-words text-xs font-semibold lg:text-sm lg:font-medium">
               {task.creatorName}
             </dd>
           </div>
@@ -303,7 +305,7 @@ export function TaskDetailPage() {
             <dt className="text-xs text-muted-foreground">
               Berilgan sana
             </dt>
-            <dd className="mt-1 text-sm font-medium tabular-nums">
+            <dd className="mt-1 text-xs font-semibold tabular-nums lg:text-sm lg:font-medium">
               {formatDate(task.createdAt)}
             </dd>
           </div>
@@ -312,7 +314,7 @@ export function TaskDetailPage() {
             <dt className="text-xs text-muted-foreground">
               Umumiy ijro muddati
             </dt>
-            <dd className="mt-1 text-sm font-medium tabular-nums">
+            <dd className="mt-1 text-xs font-semibold tabular-nums lg:text-sm lg:font-medium">
               {formatDate(task.dueAt)}
             </dd>
           </div>
@@ -333,10 +335,12 @@ export function TaskDetailPage() {
         </dl>
 
         {!isCancelled && (
-<div className="mt-7 border-t pt-6">
-          <h2 className="mb-5 text-sm font-semibold">Ijro bosqichlari</h2>
-
-          <ol className="grid gap-3 sm:grid-cols-5 sm:gap-0">
+<div className="mt-3 border-t pt-1 lg:mt-7 lg:pt-6">
+          <TaskDisclosure
+            title="Ijro bosqichlari"
+            desktopTitleClass="mb-5 text-sm font-semibold"
+          >
+            <ol className="grid gap-2 py-2 sm:grid-cols-5 sm:gap-0 lg:py-0">
             {steps.map((step, index) => {
               const completed =
                 index < activeStep ||
@@ -364,10 +368,10 @@ export function TaskDetailPage() {
                   <div
                     className={
                       completed
-                        ? "flex size-12 shrink-0 items-center justify-center rounded-full border border-[#bdd7c8] bg-accent text-primary"
+                        ? "flex size-9 shrink-0 items-center justify-center rounded-full lg:size-12 border border-[#bdd7c8] bg-accent text-primary"
                         : active
-                          ? "flex size-12 shrink-0 items-center justify-center rounded-full border border-gold bg-gold-soft text-gold-foreground"
-                          : "flex size-12 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground"
+                          ? "flex size-9 shrink-0 items-center justify-center rounded-full lg:size-12 border border-gold bg-gold-soft text-gold-foreground"
+                          : "flex size-9 shrink-0 items-center justify-center rounded-full lg:size-12 border bg-muted text-muted-foreground"
                     }
                   >
                     {completed ? (
@@ -392,6 +396,7 @@ export function TaskDetailPage() {
               );
             })}
           </ol>
+          </TaskDisclosure>
         </div>
           )}
       </header>
@@ -413,7 +418,7 @@ export function TaskDetailPage() {
       )}
 
       {isReturned && (
-        <div className="flex items-start gap-4 rounded-2xl border border-[#eadbb9] bg-[#faf5e9] p-5">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#eadbb9] bg-[#faf5e9] p-3 lg:gap-4 lg:p-5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f1e5ca] text-[#976f2b]">
             <Clock3 size={22} />
           </div>
@@ -439,7 +444,7 @@ export function TaskDetailPage() {
       )}
 
       {isCancelled && (
-        <div className="flex items-start gap-4 rounded-2xl border border-[#ecd8d5] bg-[#fbf2f0] p-5">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#ecd8d5] bg-[#fbf2f0] p-3 lg:gap-4 lg:p-5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#f5e0dc] text-[#ad5049]">
             <span aria-hidden="true" className="text-2xl font-medium">
               ×
@@ -478,21 +483,21 @@ export function TaskDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_390px]">
+      <div className="task-detail-grid grid min-w-0 gap-3 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_390px]">
         <div className="space-y-5">
-          <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5 md:p-6">
+          <section className="min-w-0 rounded-[18px] border bg-card p-3.5 shadow-sm lg:rounded-[20px] lg:p-6">
             <h2 className="text-base font-semibold tracking-tight">
               Topshiriq mazmuni
             </h2>
 
-            <p className="mt-4 whitespace-pre-wrap leading-7 text-slate-600">
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600 lg:mt-4 lg:text-base lg:leading-7">
               {task.description}
             </p>
 
-            <div className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2">
+            <div className="mt-3 grid min-w-0 grid-cols-2 gap-3 border-t pt-3 lg:mt-5 lg:gap-4 lg:pt-5 [&>div]:min-w-0 [&_p]:break-words">
               <div>
                 <p className="text-xs text-muted-foreground">Yo'nalish</p>
-                <p className="mt-1 font-medium">
+                <p className="mt-1 break-words text-xs font-semibold lg:text-base lg:font-medium">
                   {
                     task.directionName
                   }
@@ -501,7 +506,7 @@ export function TaskDetailPage() {
 
               <div>
                 <p className="text-xs text-muted-foreground">Mas'ul ijrochi</p>
-                <p className="mt-1 font-medium">
+                <p className="mt-1 break-words text-xs font-semibold lg:text-base lg:font-medium">
                   {task.executorName}
                 </p>
               </div>
@@ -510,7 +515,7 @@ export function TaskDetailPage() {
                 <p className="text-xs text-muted-foreground">
                   Dastlabki muddat
                 </p>
-                <p className="mt-1 font-medium">
+                <p className="mt-1 break-words text-xs font-semibold lg:text-base lg:font-medium">
                   {formatDate(task.originalDueAt)}
                 </p>
               </div>
@@ -519,7 +524,7 @@ export function TaskDetailPage() {
                 <p className="text-xs text-muted-foreground">
                   Talab qilingan hisobot
                 </p>
-                <p className="mt-1 font-medium">
+                <p className="mt-1 break-words text-xs font-semibold lg:text-base lg:font-medium">
                   {requirementLabels[task.requirement]}
                 </p>
               </div>
@@ -527,8 +532,8 @@ export function TaskDetailPage() {
           </section>
 
           {/* Documents */}
-          <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
+          <section className="task-mobile-documents rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b p-3.5 lg:gap-3 lg:p-5">
               <div>
                 <h2 className="text-base font-semibold tracking-tight">
                   Hujjatlar va hisobotlar
@@ -536,10 +541,18 @@ export function TaskDetailPage() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {task.documents.length} ta hujjat va versiya
                 </p>
+
+                {["PHOTO", "LIVE_PHOTO"].includes(task.requirement) &&
+                  ["IN_PROGRESS", "RETURNED"].includes(task.status) && (
+                    <p className="mt-2 text-xs font-medium text-[#89682a]">
+                      Jonli kamera orqali surat talab qilinadi
+                    </p>
+                  )}
               </div>
 
               {hasPermission(user.role, PERMISSIONS.SUBMIT_REPORT) &&
-                !["NEW", "COMPLETED", "CANCELLED"].includes(task.status) && (
+                !["NEW", "COMPLETED", "CANCELLED"].includes(task.status) &&
+                ["PHOTO", "LIVE_PHOTO", "DOCUMENT"].includes(task.requirement) && (
                   <button
                     type="button"
                     disabled={uploading}
@@ -566,8 +579,8 @@ export function TaskDetailPage() {
               )}
 
               {hasPermission(user.role, PERMISSIONS.SUBMIT_REPORT) &&
-                !["NEW", "CANCELLED"].includes(task.status) &&
-                task.requirement !== "LIVE_PHOTO" && (
+                !["NEW", "COMPLETED", "CANCELLED"].includes(task.status) &&
+                !["PHOTO", "LIVE_PHOTO", "TEXT_ONLY"].includes(task.requirement) && (
                   <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium text-primary hover:bg-blue-50">
                     <Upload size={17} />
                     {uploading ? "Yuklanmoqda..." : "Fayl biriktirish"}
@@ -614,15 +627,40 @@ export function TaskDetailPage() {
 
             <div className="divide-y">
               {task.documents.map((document) => (
-                <div key={document.id} className="flex items-start gap-4 p-5">
+                <div key={document.id} className="flex min-w-0 items-start gap-2.5 p-3 lg:gap-4 lg:p-5">
                   <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
                     <FileText size={22} />
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="break-all text-sm font-semibold">
+                    <p className="break-all text-[13px] font-semibold leading-5 lg:text-sm">
                       {document.name}
                     </p>
+
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <span
+                        className={[
+                          "rounded-lg px-2 py-1 text-[11px] font-medium",
+                          document.scanStatus === "SAFE"
+                            ? "bg-[#e2f0e7] text-[#287454]"
+                            : document.scanStatus === "PENDING"
+                              ? "bg-[#f5ead4] text-[#89682a]"
+                              : "bg-[#f9e7e6] text-[#b44e54]",
+                        ].join(" ")}
+                      >
+                        {document.scanStatus === "SAFE"
+                          ? "Tekshirilgan"
+                          : document.scanStatus === "PENDING"
+                            ? "Tekshirilmoqda"
+                            : "Tekshiruvdan o‘tmadi"}
+                      </span>
+
+                      {document.livePhoto && (
+                        <span className="rounded-lg bg-[#e4edf7] px-2 py-1 text-[11px] font-medium text-[#436c9d]">
+                          Jonli surat
+                        </span>
+                      )}
+                    </div>
 
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
                       {document.uploadedBy} · {document.channel}
@@ -636,7 +674,7 @@ export function TaskDetailPage() {
                       {(document.size / 1024).toFixed(1)} KB
                     </p>
 
-                    <p title={document.checksum} className="mt-2 font-mono text-[11px] text-muted-foreground">
+                    <p title={document.checksum} className="mt-2 hidden font-mono text-[11px] text-muted-foreground lg:block">
                       SHA-256: {document.checksum.slice(0, 12)}...{document.checksum.slice(-8)}
                     </p>
                   </div>
@@ -656,14 +694,14 @@ export function TaskDetailPage() {
               ))}
 
               {task.documents.length === 0 && (
-                <p className="p-8 text-center text-sm text-muted-foreground">
+                <p className="p-4 text-center text-xs text-muted-foreground lg:p-8 lg:text-sm">
                   Hozircha hujjat biriktirilmagan.
                 </p>
               )}
             </div>
 
             {task.reportText && (
-              <div className="border-t p-5">
+              <div className="border-t p-3.5 lg:p-5">
                 <h3 className="mb-2 text-sm font-semibold">Matnli hisobot</h3>
                 <p className="whitespace-pre-wrap text-sm text-slate-600">
                   {task.reportText}
@@ -674,7 +712,7 @@ export function TaskDetailPage() {
             {user.role === "EXECUTOR" &&
               task.requirement === "TEXT_ONLY" &&
               ["IN_PROGRESS", "RETURNED"].includes(task.status) && (
-                <div className="border-t p-5">
+                <div className="border-t p-3.5 lg:p-5">
                   <label className="mb-2 block text-sm font-medium">
                     Matnli hisobot
                   </label>
@@ -683,7 +721,7 @@ export function TaskDetailPage() {
                     value={reportText}
                     onChange={(event) => setReportText(event.target.value)}
                     rows={4}
-                    className="w-full rounded-lg border p-3"
+                    className="min-h-24 w-full min-w-0 resize-y rounded-2xl border bg-[#f8faf7] p-3 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 lg:text-sm"
                     placeholder="Bajarilgan ishlar to'g'risida hisobot..."
                   />
                 </div>
@@ -691,12 +729,15 @@ export function TaskDetailPage() {
           </section>
 
           {/* Comments */}
-          <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
-            <h2 className="text-base font-semibold tracking-tight">
-              Izohlar va ko'rsatmalar
-            </h2>
+          <section className="task-mobile-comments min-w-0 rounded-[18px] border bg-card p-3.5 shadow-sm lg:rounded-[20px] lg:p-5">
+            
+            <TaskDisclosure
+              title="Izohlar va ko'rsatmalar"
+              count={(commentQuery.data ?? task.comments).length}
+            >
+              
 
-            <div className="mt-4 space-y-4">
+            <div className="mt-3 space-y-2.5 lg:mt-4 lg:space-y-4">
               {commentQuery.isError && (
                 <div className="flex items-center justify-between rounded-xl bg-red-50 p-3 text-sm text-destructive">
                   Izohlarni yangilab bo'lmadi.
@@ -712,7 +753,7 @@ export function TaskDetailPage() {
               )}
 
               {(commentQuery.data ?? task.comments).map((item) => (
-                <article key={item.id} className="rounded-lg bg-slate-50 p-4">
+                <article key={item.id} className="rounded-2xl bg-[#f3f6f2] p-3 lg:p-4">
                   <div className="flex flex-wrap justify-between gap-2">
                     <p className="text-sm font-semibold">{item.authorName}</p>
                     <p className="text-xs text-muted-foreground">
@@ -720,7 +761,7 @@ export function TaskDetailPage() {
                     </p>
                   </div>
 
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6">
+                  <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-5 lg:leading-6">
                     {item.text}
                   </p>
                 </article>
@@ -763,26 +804,28 @@ export function TaskDetailPage() {
                   onChange={(event) => setComment(event.target.value)}
                   placeholder="Izoh yoki ko'rsatma yozing..."
                   rows={3}
-                  className="w-full rounded-lg border p-3"
+                  className="min-h-24 w-full min-w-0 resize-y rounded-2xl border bg-[#f8faf7] p-3 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 lg:text-sm"
                 />
 
-                <button className="min-h-11 rounded-lg bg-primary px-4 font-medium text-white">
+                <button className="min-h-11 w-full rounded-2xl bg-primary px-4 text-sm font-semibold text-white active:scale-[0.98] lg:w-auto">
                   Izoh yuborish
                 </button>
               </form>
             )}
+          
+            </TaskDisclosure>
           </section>
         </div>
 
         <aside className="space-y-5">
           {/* Actions */}
           {!taskClosed && hasAvailableActions && (
-            <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
+            <section className="task-mobile-actions min-w-0 rounded-[18px] border bg-card p-3.5 shadow-sm lg:rounded-[20px] lg:p-5">
               <h2 className="text-base font-semibold tracking-tight">
                 Topshiriq amallari
               </h2>
 
-              <div className="mt-4 space-y-3">
+              <div className="mt-3 grid gap-2 lg:mt-4 lg:block lg:space-y-3">
                 {canAccept && (
                   <button
                     type="button"
@@ -848,10 +891,13 @@ export function TaskDetailPage() {
           )}
 
           {/* Signatures */}
-          <section className="rounded-[20px] border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
-            <h2 className="text-base font-semibold tracking-tight">
-              Imzo zanjiri
-            </h2>
+          <section className="task-mobile-signatures min-w-0 rounded-[18px] border bg-card p-3.5 shadow-sm lg:rounded-[20px] lg:p-5">
+            
+            <TaskDisclosure
+              title="Imzo zanjiri"
+              
+            >
+              
 
             <div className="mt-5 space-y-4">
               {(["DEPUTY", "FINAL"] as const).map((stage) => {
@@ -899,13 +945,18 @@ export function TaskDetailPage() {
                 );
               })}
             </div>
+          
+            </TaskDisclosure>
           </section>
 
           {/* Timeline */}
-          <section className="rounded-xl border bg-card shadow-[0_5px_24px_rgba(23,62,59,0.035)] p-5">
-            <h2 className="text-base font-semibold tracking-tight">
-              Harakatlar tarixi
-            </h2>
+          <section className="task-mobile-history min-w-0 rounded-[18px] border bg-card p-3.5 shadow-sm lg:rounded-xl lg:p-5">
+            
+            <TaskDisclosure
+              title="Harakatlar tarixi"
+              count={task.timeline.length}
+            >
+              
 
             <div className="mt-5 space-y-5 border-l border-slate-200 pl-4">
               {[...task.timeline].reverse().map((event) => (
@@ -928,6 +979,8 @@ export function TaskDetailPage() {
                 </article>
               ))}
             </div>
+          
+            </TaskDisclosure>
           </section>
         </aside>
       </div>

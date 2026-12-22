@@ -13,7 +13,7 @@ export const createTaskSchema = z.object({
   directionId: z.string()
     .min(1, "Yo'nalishni tanlang."),
 
-  groupId: z.string(),
+  groupId: z.string().min(1, "Telegram guruhini tanlang."),
 
   executorId: z.string()
     .min(1, "Mas'ul ijrochini tanlang."),
