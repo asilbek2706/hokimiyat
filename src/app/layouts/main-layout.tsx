@@ -1,3 +1,4 @@
+import { MobileNavigation } from "./mobile-navigation";
 import { ProfileDropdown } from "@/features/profile/components/profile-dropdown";
 import { useDashboardController } from "@/controllers/dashboard/use-dashboard-controller";
 import "../../shared/styles/layout.css";
@@ -14,7 +15,7 @@ import {
   Layers,
   History,
   Settings,
-  Menu,
+
   X,
   CalendarClock,
   ChartNoAxesCombined,
@@ -446,13 +447,7 @@ export function MainLayout() {
                 : <PanelLeftClose size={22} strokeWidth={1.7} />}
             </button>
             </OfficeTooltip>
-            <button
-              onClick={() => setMobileOpen(true)}
-              aria-label="Menyuni ochish"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted lg:hidden"
-            >
-              <Menu size={23} />
-            </button>
+            
 
             <div className="min-w-0">
               <div className="hidden items-center gap-2 text-[11px] text-muted-foreground sm:flex">
@@ -479,19 +474,13 @@ export function MainLayout() {
           <Outlet />
         </main>
       </div>
+
+      <MobileNavigation
+        role={user.role}
+        groups={navigationGroups}
+        taskCount={activeTaskCount}
+        approvalCount={approvalCount}
+      />
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

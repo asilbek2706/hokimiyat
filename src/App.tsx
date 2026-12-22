@@ -2,7 +2,7 @@ import { GuestRoute } from "./app/router/guest-route";
 import { lazy, Suspense } from "react";
 
 import { OfficeTooltipProvider } from "./shared/components/overlays/office-tooltip";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import { MainLayout } from "./app/layouts/main-layout";
 import { ProtectedRoute } from "./app/router/protected-route";
 import { RoleGuard } from "./app/router/role-guard";
@@ -98,10 +98,6 @@ const DashboardPage = lazy(() =>
   })),
 );
 
-const MiniAppRoutes = lazy(
-  () => import("./mini-app/router/mini-app-routes"),
-);
-
 function App() {
   return (
     <OfficeTooltipProvider>
@@ -122,7 +118,7 @@ function App() {
           <Routes>
             <Route
               path="/mini-app/*"
-              element={<MiniAppRoutes />}
+              element={<Navigate to="/" replace />}
             />
             <Route element={<GuestRoute />}>
               <Route path="/login" element={<LoginPage />} />
