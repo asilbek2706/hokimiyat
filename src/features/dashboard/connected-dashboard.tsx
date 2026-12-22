@@ -1,3 +1,11 @@
+import { useMobileDashboard } from "@/shared/hooks/use-mobile-dashboard";
+import { DashboardQuickActions } from "./components/dashboard-quick-actions";
+import { MobileProcessSummary } from "./components/mobile-process-summary";
+import {
+  MobileDirections,
+  MobileExecutionRate,
+  MobileExecutors,
+} from "./components/mobile-dashboard-stats";
 import { DASHBOARD_CONFIG } from "./dashboard.config";
 import { RoleDashboardMetrics } from "./components/role-dashboard-metrics";
 
@@ -22,6 +30,7 @@ import { ApiErrorState } from "@/shared/components/feedback/api-error-state";
 import { ConnectedTaskList } from "@/features/auth/components/connected-task-list";
 
 export function ConnectedDashboard() {
+  const mobile = useMobileDashboard();
   const { user, dashboard, isLoading, isFetching, error, refresh } =
     useDashboardController();
 
@@ -31,15 +40,15 @@ export function ConnectedDashboard() {
   const config = DASHBOARD_CONFIG[role];
 
   const content = (
-    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex items-center justify-between gap-3 lg:flex-wrap lg:gap-4">
       <div>
         <p className="text-sm font-medium text-primary">{user?.fullName}</p>
 
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl lg:text-3xl">
           {config.title}
         </h1>
 
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-1 text-xs leading-5 text-muted-foreground sm:mt-2 sm:text-sm">
           {config.description}
         </p>
       </div>
@@ -47,12 +56,13 @@ export function ConnectedDashboard() {
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          aria-label="Yangilash"
           disabled={isFetching}
           onClick={() => void refresh()}
-          className="inline-flex min-h-11 items-center gap-2 rounded-2xl border bg-card px-4 text-sm font-medium text-primary hover:bg-muted"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-2xl border bg-card px-3 sm:px-4 text-sm font-medium text-primary hover:bg-muted"
         >
           <RefreshCw size={17} className={isFetching ? "animate-spin" : ""} />
-          Yangilash
+          <span className="hidden sm:inline">Yangilash</span>
         </button>
 
         
@@ -64,6 +74,8 @@ export function ConnectedDashboard() {
     return (
       <div className="min-w-0 space-y-6">
         {content}
+
+      <DashboardQuickActions role={role} />
 
         {error ? (
           <ApiErrorState
@@ -84,6 +96,8 @@ export function ConnectedDashboard() {
     <div className="min-w-0 space-y-5">
       {content}
 
+      <DashboardQuickActions role={role} />
+
       {error && (
         <p
           role="alert"
@@ -93,10 +107,13 @@ export function ConnectedDashboard() {
         </p>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid gap-3 lg:gap-5 xl:grid-cols-[1.7fr_1fr]">
         <RoleDashboardMetrics role={role} dashboard={dashboard} />
 
-        <section className="flex flex-col justify-between rounded-[26px] bg-[#173e3b] p-6 text-[#f8f7f0]">
+        {mobile ? (
+          <MobileExecutionRate dashboard={dashboard} />
+        ) : (
+          <section className="flex flex-col justify-between rounded-[26px] bg-[#173e3b] p-6 text-[#f8f7f0]">
           <div>
             <p className="text-sm font-medium text-[#d7e6dc]">
               Muddatida bajarilish darajasi
@@ -140,11 +157,16 @@ export function ConnectedDashboard() {
             </div>
           </div>
         </section>
+        )}
       </div>
 
-            {config.showDirections && (
-        <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <section className="min-w-0 rounded-[24px] border bg-card p-5 sm:p-6">
+            
+
+      {config.showDirections && (
+        <div className="grid gap-3 lg:gap-5 xl:grid-cols-[1.6fr_1fr]">
+        {mobile && <MobileDirections dashboard={dashboard} />}
+        {!mobile && (
+          <section className="min-w-0 rounded-[22px] border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Yo'nalishlar bo'yicha ijro</h2>
 
           {dashboard.directions.length ? (
@@ -206,8 +228,10 @@ export function ConnectedDashboard() {
             </p>
           )}
         </section>
+        )}
 
-        <section className="rounded-[24px] border bg-card p-5 sm:p-6">
+        {!mobile && (
+          <section className="rounded-[22px] border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Jarayonlar holati</h2>
 
           <div className="mt-4 divide-y">
@@ -234,12 +258,16 @@ export function ConnectedDashboard() {
             ))}
           </div>
         </section>
+        )}
       </div>
 
             )}
 
       {config.showExecutors && dashboard.executors.length > 0 && (
-        <section className="overflow-hidden rounded-[24px] border bg-card">
+        mobile ? (
+          <MobileExecutors dashboard={dashboard} />
+        ) : (
+          <section className="overflow-hidden rounded-[24px] border bg-card">
           <div className="border-b p-5 sm:p-6">
             <h2 className="text-lg font-semibold">
               Ijrochilar bo'yicha monitoring
@@ -290,11 +318,20 @@ export function ConnectedDashboard() {
             </table>
           </div>
         </section>
+        )
       )}
 
-      <section className="rounded-[24px] border bg-card px-5 pb-6">
-        <ConnectedTaskList />
-      </section>
+      {mobile ? (
+        role !== "MAYOR" && role !== "DEPUTY" && <ConnectedTaskList />
+      ) : (
+        <section className="rounded-[24px] border bg-card px-4 pb-4 sm:px-5 sm:pb-6">
+          <ConnectedTaskList />
+        </section>
+      )}
+
+      {mobile && config.showDirections && (
+        <MobileProcessSummary dashboard={dashboard} />
+      )}
 
       <p className="text-right text-xs text-muted-foreground">
         Yangilangan vaqt:{" "}
@@ -305,5 +342,4 @@ export function ConnectedDashboard() {
     </div>
   );
 }
-
 
