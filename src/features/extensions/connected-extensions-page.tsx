@@ -24,7 +24,7 @@ const inputClass =
   "w-full rounded-xl border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/20";
 
 const buttonClass =
-  "rounded-xl border px-4 py-2 text-sm font-medium disabled:opacity-40";
+  "min-h-11 rounded-xl border px-4 py-2 text-sm font-medium disabled:opacity-40";
 
 function formatDate(value?: string | null) {
   return value
@@ -212,10 +212,14 @@ export function ConnectedExtensionsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 lg:gap-4">
         <div>
           
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-[#173e3b] lg:hidden">
+            Muddat so‘rovlari
+          </h1>
+
+          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">
             Ijro muddatlarini uzaytirish va nazorat qilish
           </p>
         </div>
@@ -232,7 +236,7 @@ export function ConnectedExtensionsPage() {
               setError("");
               setMessage("");
             }}
-            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3 text-sm font-medium text-primary-foreground active:scale-[0.98] lg:px-4"
           >
             <Plus size={17} />
             Yangi so'rov
@@ -393,13 +397,13 @@ export function ConnectedExtensionsPage() {
         </OfficeDialog>
       )}
 
-      <section className="rounded-2xl border bg-card p-5">
-        <div className="mb-4 flex items-center justify-between">
+      <section className="min-w-0 rounded-[20px] border bg-card p-3 lg:p-5">
+        <div className="mb-2 flex items-center justify-between lg:mb-4">
           <h2 className="font-semibold">
             So'rovlar ({registry.data?.count ?? 0})
           </h2>
           <button
-            aria-label="Yangilash"
+            aria-label="Yangilash" className="flex size-11 items-center justify-center rounded-xl text-primary active:bg-muted"
             disabled={registry.isFetching}
             onClick={() => void registry.refetch()}
           >
@@ -428,27 +432,57 @@ export function ConnectedExtensionsPage() {
                   setActionReason("");
                   setError("");
                 }}
-                className="flex w-full items-start gap-3 rounded-xl border p-4 text-left hover:bg-muted/40"
+                
+                className="flex w-full min-w-0 items-start gap-3 rounded-2xl border border-[#e0e7e0] bg-[#fafbf8] p-3 text-left transition active:bg-[#e8f1eb] lg:p-4 lg:hover:bg-muted/40"
               >
-                <CalendarClock className="mt-1 size-5 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{row.task_title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-[#e1eee8] text-[#176b5f]">
+                  <CalendarClock size={20} strokeWidth={1.8} />
+                </span>
+
+                <span className="min-w-0 flex-1">
+                  <span className="block line-clamp-2 break-words text-sm font-semibold leading-5 text-[#173e3b]">
+                    {row.task_title}
+                  </span>
+
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">
                     {row.requested_by_name}
-                  </p>
-                  <p className="mt-2 text-sm">
-                    {formatDate(row.original_due_at)} - {formatDate(row.requested_due_at)}
-                  </p>
-                </div>
-                <span className="rounded-lg bg-muted px-2 py-1 text-xs">
-                  {labels[row.status ?? ""] || row.status}
+                  </span>
+
+                  <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <span className="text-muted-foreground line-through">
+                      {formatDate(row.original_due_at)}
+                    </span>
+
+                    <span className="font-medium text-primary">
+                      → {formatDate(row.requested_due_at)}
+                    </span>
+                  </span>
+
+                  <span
+                    className={[
+                      "mt-2 inline-flex max-w-full rounded-lg px-2.5 py-1.5 text-[11px] font-medium",
+                      row.status === "APPROVED"
+                        ? "bg-[#e2f0e7] text-[#287454]"
+                        : row.status === "REJECTED"
+                          ? "bg-[#f9e7e6] text-[#b44e54]"
+                          : "bg-[#f5ead4] text-[#89682a]",
+                    ].join(" ")}
+                  >
+                    {labels[row.status ?? ""] || row.status}
+                  </span>
                 </span>
               </button>
             ))}
           </div>
         )}
 
-        <footer className="mt-5 flex justify-end gap-3">
+        <footer
+          className={
+            registry.data?.previous || registry.data?.next
+              ? "mt-4 flex items-center justify-between gap-2 lg:justify-end"
+              : "hidden"
+          }
+        >
           <button
             className={buttonClass}
             disabled={!registry.data?.previous || registry.isFetching}
