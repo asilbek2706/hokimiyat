@@ -136,19 +136,17 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <form onSubmit={submit} className="space-y-3 lg:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#173e3b]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#173e3b] lg:text-2xl">
             Tizim sozlamalari
           </h1>
 
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ish kalendari, hujjatlar va bildirishnomalar
-          </p>
+          <p className="mt-1 hidden text-sm text-muted-foreground lg:block">Ish kalendari, hujjatlar va bildirishnomalar</p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-wrap lg:gap-3">
           <button
             type="button"
             disabled={!changed || saving}
@@ -158,7 +156,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
               setSuccess(false);
               setHoliday("");
             }}
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl border bg-card px-4 text-sm transition hover:bg-muted disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-card px-2 text-[13px] transition hover:bg-muted disabled:opacity-40 lg:min-h-12 lg:px-4 lg:text-sm"
           >
             <RotateCcw size={17} />
             Bekor qilish
@@ -167,7 +165,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
           <button
             type="submit"
             disabled={!changed || saving}
-            className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#176b5f] px-5 text-sm font-semibold text-[#faf9f4] transition hover:bg-[#12564d] disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#176b5f] px-2 text-[13px] font-semibold text-[#faf9f4] transition hover:bg-[#12564d] disabled:opacity-40 lg:min-h-12 lg:px-5 lg:text-sm"
           >
             {saving ? (
               <LoaderCircle size={18} className="animate-spin" />
@@ -203,16 +201,16 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
 
       <fieldset
         disabled={saving}
-        className="grid min-w-0 items-start gap-5 xl:grid-cols-[1.3fr_1fr]"
+        className="grid min-w-0 items-start gap-3 lg:gap-5 xl:grid-cols-[1.3fr_1fr]"
       >
-        <section className="overflow-hidden rounded-[24px] border bg-card">
-          <div className="flex items-center gap-4 border-b p-6">
+        <section className="min-w-0 overflow-hidden rounded-[18px] border bg-card lg:rounded-[24px]">
+          <div className="flex items-center gap-3 border-b p-3.5 lg:gap-4 lg:p-6">
             <div className="rounded-2xl bg-[#173e3b] p-3 text-[#d4b574]">
               <CalendarDays size={24} />
             </div>
 
             <div>
-              <h2 className="text-lg font-semibold">Ish kalendari</h2>
+              <h2 className="text-base font-semibold lg:text-lg">Ish kalendari</h2>
 
               <p className="mt-1 text-sm text-muted-foreground">
                 Haftada {workingDays.length} kun ishlanadi
@@ -220,11 +218,11 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
             </div>
           </div>
 
-          <div className="space-y-6 p-5 sm:p-6">
+          <div className="space-y-4 p-3.5 lg:space-y-6 lg:p-6">
             <div>
               <h3 className="mb-3 text-sm font-medium">Ish kunlari</h3>
 
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              <div className="grid grid-cols-4 gap-1.5 min-[400px]:grid-cols-7 lg:gap-2">
                 {weekdays.map((name, index) => {
                   const day = index + 1;
                   const active = workingDays.includes(day);
@@ -237,7 +235,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
                       aria-pressed={active}
                       onClick={() => toggleDay(day)}
                       className={cn(
-                        "flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border text-sm font-semibold transition-all duration-200",
+                        "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border text-xs font-semibold transition-all duration-200 lg:min-h-20 lg:gap-2 lg:rounded-2xl lg:text-sm",
                         active
                           ? "border-[#176b5f] bg-[#176b5f] text-[#faf9f4]"
                           : "border-[#e0dfd8] bg-[#f3f4ef] text-[#75817b] hover:border-[#b9cfc5]",
@@ -257,8 +255,8 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
               </div>
             </div>
 
-            <div className="border-t pt-5">
-              <div className="mb-4 flex items-center justify-between">
+            <div className="border-t pt-3 lg:pt-5">
+              <div className="mb-3 flex items-center justify-between gap-2 lg:mb-4">
                 <h3 className="font-semibold">Bayram va dam olish kunlari</h3>
 
                 <span className="rounded-full bg-[#f4ead4] px-3 py-1 text-xs font-semibold text-[#89682a]">
@@ -266,7 +264,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-end sm:gap-3">
                 <div className="min-w-0 flex-1">
                   <OfficeInput
                     label="Sana"
@@ -312,7 +310,7 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
                           holidays.filter((item) => item !== date),
                         )
                       }
-                      className="flex size-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-[#f7e4e1] hover:text-red-700"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-[#f7e4e1] hover:text-red-700"
                     >
                       <X size={17} />
                     </button>
@@ -323,14 +321,14 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
           </div>
         </section>
 
-        <div className="min-w-0 space-y-5">
-          <section className="rounded-[24px] border bg-card p-6">
-            <div className="mb-5 flex items-center gap-3">
+        <div className="min-w-0 space-y-3 lg:space-y-5">
+          <section className="min-w-0 rounded-[18px] border bg-card p-3.5 lg:rounded-[24px] lg:p-6">
+            <div className="mb-3 flex items-center gap-3 lg:mb-5">
               <div className="rounded-2xl bg-[#f4ead4] p-3 text-[#89682a]">
                 <FileCog size={22} />
               </div>
 
-              <h2 className="text-lg font-semibold">Hujjatlar</h2>
+              <h2 className="text-base font-semibold lg:text-lg">Hujjatlar</h2>
             </div>
 
             <OfficeInput
@@ -351,13 +349,13 @@ function SettingsForm({ settings, onSave, saving, error }: FormProps) {
             </p>
           </section>
 
-          <section className="space-y-5 rounded-[24px] border bg-card p-6">
+          <section className="min-w-0 space-y-3 rounded-[18px] border bg-card p-3.5 lg:space-y-5 lg:rounded-[24px] lg:p-6">
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-[#e3eee9] p-3 text-[#176b5f]">
                 <Bell size={22} />
               </div>
 
-              <h2 className="text-lg font-semibold">Bildirishnomalar</h2>
+              <h2 className="text-base font-semibold lg:text-lg">Bildirishnomalar</h2>
             </div>
 
             <OfficeSwitch
@@ -457,13 +455,13 @@ export function ConnectedSettingsPage() {
     useState<"general" | "roles">("general");
 
   return (
-    <div className="min-w-0 space-y-5">
-      <div className="inline-flex max-w-full gap-1 rounded-[18px] border bg-card p-1.5">
+    <div className="min-w-0 space-y-3 lg:space-y-5">
+      <div className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-[18px] border bg-card p-1 lg:inline-flex lg:w-auto lg:max-w-full lg:p-1.5">
         <button
           type="button"
           aria-pressed={activeTab === "general"}
           onClick={() => setActiveTab("general")}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[13px] px-3 text-sm font-medium transition sm:px-5 ${
+          className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[13px] px-2 text-xs font-medium transition sm:px-5 sm:text-sm ${
             activeTab === "general"
               ? "bg-[#176b5f] text-white shadow-sm"
               : "text-[#52716a] hover:bg-[#edf3ef]"
@@ -477,7 +475,7 @@ export function ConnectedSettingsPage() {
           type="button"
           aria-pressed={activeTab === "roles"}
           onClick={() => setActiveTab("roles")}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[13px] px-3 text-sm font-medium transition sm:px-5 ${
+          className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-[13px] px-2 text-xs font-medium transition sm:px-5 sm:text-sm ${
             activeTab === "roles"
               ? "bg-[#176b5f] text-white shadow-sm"
               : "text-[#52716a] hover:bg-[#edf3ef]"
