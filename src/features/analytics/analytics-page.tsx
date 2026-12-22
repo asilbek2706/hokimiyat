@@ -1,3 +1,8 @@
+import { useMobileDashboard } from "@/shared/hooks/use-mobile-dashboard";
+import { MobileAnalytics } from "./mobile-analytics";
+
+import { MobileFilterSheet } from "@/shared/components/filters/mobile-filter-sheet";
+import { MobileAnalyticsList } from "./mobile-analytics-list";
 import { ExecutionOverview } from "../../shared/components/data-display/execution-overview";
 import { useState } from "react";
 
@@ -29,6 +34,7 @@ import {
 import { WeeklyChart } from "./weekly-chart";
 
 export function AnalyticsPage() {
+  const mobile = useMobileDashboard();
   const user = useSessionStore((state) => state.user);
   const registry = useConnectedTaskRegistry("all");
 
@@ -141,8 +147,43 @@ export function AnalyticsPage() {
   ];
 
   return (
-    <section className="space-y-5">
-      <PageHeader
+    <section className="space-y-3 lg:space-y-5">
+      
+      {/* analytics-responsive-header */}
+      {mobile ? (
+        <header className="flex min-w-0 items-center justify-between gap-2">
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#173e3b]">
+            Tahlil
+          </h1>
+
+          <div className="shrink-0">
+            <ExportButtons
+            filename="Ijro-intizomi"
+            report={{
+              title: "Ijro intizomi hisoboti",
+              description:
+                `Davr: ${from || "Barchasi"} — ${to || "Barchasi"}`,
+              columns,
+              rows: rows.map((row) => [
+                row.name,
+                String(row.total),
+                String(row.completed),
+                String(row.overdue),
+                row.onTimeRate === null
+                  ? "—"
+                  : `${row.onTimeRate}%`,
+                `${row.avgDelay} kun`,
+                String(row.returned),
+                row.avgSigning === null
+                  ? "—"
+                  : `${row.avgSigning} soat`,
+              ]),
+            }}
+          />
+          </div>
+        </header>
+      ) : (
+        <PageHeader
         title="Tahlil va hisobotlar"
         description="Ijro intizomi va topshiriqlar samaradorligi."
         actions={
@@ -171,8 +212,76 @@ export function AnalyticsPage() {
           />
         }
       />
+      )}
 
-      <div className="flex flex-wrap items-center gap-3 rounded-[20px] border bg-card p-4">
+
+            <div className="flex items-center justify-between gap-3 lg:hidden">
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-[#173e3b]">
+            {filtered.length} ta topshiriq
+          </p>
+
+          <p className="mt-1 text-xs text-[#72847c]">
+            {from || to
+              ? `${from || "Boshlanish"} — ${to || "Bugungacha"}`
+              : "Barcha davr"}
+          </p>
+        </div>
+
+        <MobileFilterSheet
+          values={{
+            direction,
+            mahalla,
+            status,
+            from,
+            to,
+          }}
+          fields={[
+            ...(user.role !== "DEPUTY"
+              ? [
+                  {
+                    key: "direction",
+                    label: "Yo‘nalish",
+                    placeholder: "Barcha yo‘nalishlar",
+                    options: directions.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  },
+                ]
+              : []),
+            {
+              key: "mahalla",
+              label: "Mahalla",
+              placeholder: "Barcha mahallalar",
+              options: mahallas.map((item) => ({
+                value: item.id,
+                label: item.name,
+              })),
+            },
+            {
+              key: "status",
+              label: "Topshiriq holati",
+              placeholder: "Barcha holatlar",
+              options: Object.entries(TASK_STATUS_LABELS)
+                .filter(([key]) => key !== "CANCELLED")
+                .map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+            },
+          ]}
+          onApply={(values) => {
+            setDirection(values.direction || "");
+            setMahalla(values.mahalla || "");
+            setStatus(values.status || "");
+            setFrom(values.from || "");
+            setTo(values.to || "");
+          }}
+        />
+      </div>
+
+      <div className="hidden flex-wrap items-center gap-3 rounded-[20px] border bg-card p-4 lg:flex">
         <DateRangeFilter
           from={from}
           to={to}
@@ -232,12 +341,28 @@ export function AnalyticsPage() {
         <FilterReset onClick={reset} />
       </div>
 
-      <ExecutionOverview metrics={metrics} />
+      {mobile ? (
+        <MobileAnalytics
+          rows={rows}
+          metrics={metrics}
+          mode={mode}
+          onModeChange={setMode}
+          chart={
+            <WeeklyChart
+              tasks={filtered}
+              startDate={from || undefined}
+              endDate={to || undefined}
+            />
+          }
+        />
+      ) : (
+        <>
+<ExecutionOverview metrics={metrics} />
 
       <div className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
         <WeeklyChart tasks={filtered} startDate={from || undefined} endDate={to || undefined} />
 
-        <div className="rounded-[20px] border bg-card p-5">
+        <div className="hidden rounded-[20px] border bg-card p-5 lg:block">
           <h2 className="text-base font-semibold">
             Yo'nalishlar bo'yicha ijro
           </h2>
@@ -280,7 +405,7 @@ export function AnalyticsPage() {
       </div>
 
       <div className="overflow-hidden rounded-[20px] border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b p-5">
+        <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between lg:p-5">
           <div>
             <h2 className="text-base font-semibold">
               Ijro intizomi
@@ -291,13 +416,14 @@ export function AnalyticsPage() {
             </p>
           </div>
 
-          <div className="flex gap-1 rounded-[15px] bg-muted p-1">
+          <div className="grid w-full grid-cols-2 gap-1 rounded-[15px] bg-[#e9efe9] p-1 lg:flex lg:w-auto">
             {(["direction", "executor"] as const).map((item) => (
               <button
                 type="button"
                 key={item}
+                aria-pressed={mode === item}
                 onClick={() => setMode(item)}
-                className={`min-h-10 rounded-xl px-4 text-sm font-medium transition-all ${
+                className={`min-h-11 rounded-xl px-3 text-[13px] font-semibold transition-all duration-300 lg:text-sm ${
                   mode === item
                     ? "bg-card text-primary shadow-sm"
                     : "text-muted-foreground hover:text-primary"
@@ -317,7 +443,14 @@ export function AnalyticsPage() {
             description="Tanlangan davr yoki filtrlarni o'zgartiring."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <MobileAnalyticsList
+            key={mode}
+            rows={rows}
+            mode={mode}
+          />
+
+          <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[1020px] text-left text-sm">
               <thead className="bg-muted/70 text-xs text-muted-foreground">
                 <tr>
@@ -382,8 +515,12 @@ export function AnalyticsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
+    
+        </>
+      )}
     </section>
   );
 }
