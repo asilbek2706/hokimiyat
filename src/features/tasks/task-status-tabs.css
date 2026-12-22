@@ -1,0 +1,270 @@
+.task-desktop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  padding: 0 16px;
+  border-bottom: 1px solid #e1e7e1;
+}
+
+.task-desktop-tabs button {
+  min-height: 50px;
+  padding: 0 14px;
+
+  border-bottom: 2px solid transparent;
+
+  font-size: 14px;
+  font-weight: 500;
+  color: #74867e;
+
+  transition: color 200ms ease;
+}
+
+.task-desktop-tabs button[aria-pressed="true"] {
+  color: #176b5f;
+  border-bottom-color: #176b5f;
+}
+
+.task-insights {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .task-desktop-tabs {
+    display: none;
+  }
+
+  .task-insights {
+    display: block;
+
+    padding: 16px;
+
+    background: #fdfefa;
+    border-bottom: 1px solid #e6ebe5;
+  }
+
+  .task-insights-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .task-insights-total {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-height: 46px;
+    text-align: left;
+  }
+
+  .task-insights-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+
+    flex-shrink: 0;
+
+    background: #173e3b;
+    color: #e5c486;
+
+    border-radius: 15px;
+  }
+
+  .task-insights-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-insights-heading > span {
+    color: #72847c;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .task-insights-heading strong {
+    font-size: 24px;
+    font-weight: 700;
+
+    line-height: 27px;
+    letter-spacing: -0.8px;
+
+    color: #173e3b;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-insights-heading small {
+    color: #82968c;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .task-insights-reset {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    min-height: 42px;
+    padding: 0 12px;
+
+    background: #e8f0ea;
+    color: #176b5f;
+
+    border-radius: 14px;
+
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .task-insights-chart {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+
+    height: 6px;
+    margin: 16px 0;
+
+    overflow: hidden;
+    border-radius: 20px;
+
+    background: #e9efea;
+  }
+
+  .task-insights-chart > span {
+    display: block;
+
+    height: 100%;
+    border-radius: 20px;
+
+    transition: width 500ms
+      cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .task-insights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .task-insight {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+
+    min-width: 0;
+    min-height: 88px;
+
+    padding: 11px 12px;
+
+    text-align: left;
+
+    border-radius: 17px;
+
+    -webkit-tap-highlight-color: transparent;
+
+    transition:
+      background-color 260ms ease,
+      color 260ms ease,
+      transform 220ms ease,
+      box-shadow 260ms ease;
+  }
+
+  .task-insight[aria-pressed="true"] {
+    box-shadow: 0 6px 15px rgba(23,62,59,0.12);
+  }
+
+  .task-insight:active {
+    transform: scale(0.95);
+  }
+
+  .task-insight-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    width: 100%;
+    height: 15px;
+  }
+
+  .task-insight-dot {
+    width: 7px;
+    height: 7px;
+
+    background: currentColor;
+    border-radius: 50%;
+  }
+
+  .task-insight-value {
+    margin-top: 5px;
+
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 26px;
+
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.7px;
+  }
+
+  .task-insight-label {
+    margin-top: 3px;
+
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 15px;
+
+    overflow-wrap: anywhere;
+  }
+
+  .task-insight:focus-visible {
+    outline: 2px solid #176b5f;
+    outline-offset: 3px;
+  }
+}
+
+@media (max-width: 380px) {
+  .task-insights {
+    padding: 12px;
+  }
+
+  .task-insights-grid {
+    gap: 6px;
+  }
+
+  .task-insight {
+    padding: 10px;
+    border-radius: 15px;
+    min-height: 82px;
+  }
+
+  .task-insight-value {
+    font-size: 21px;
+  }
+
+  .task-insight-label {
+    font-size: 11px;
+    letter-spacing: -0.2px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+  .task-insights-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-insight,
+  .task-insights-chart > span {
+    transition: none;
+  }
+}

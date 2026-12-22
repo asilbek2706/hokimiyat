@@ -1,3 +1,6 @@
+import { MobileFilterSheet } from "@/shared/components/filters/mobile-filter-sheet";
+import "../mobile-task-cards.css";
+import { TaskStatusTabs } from "../task-status-tabs";
 import {
   useDirectionsOptions,
   useMahallasOptions,
@@ -149,7 +152,7 @@ export function ConnectedTasksPage() {
     setParams({});
   }
 
-  const query = useTaskRegistry({
+  const registryFilters: TaskFilters = {
     direction: direction || undefined,
     mahalla: mahalla || undefined,
     created_from: dateFrom
@@ -158,9 +161,13 @@ export function ConnectedTasksPage() {
     created_to: dateTo
       ? `${dateTo}T23:59:59.999999+05:00`
       : undefined,
+    search: search || undefined,
+  };
+
+  const query = useTaskRegistry({
+    ...registryFilters,
     page,
     page_size: 15,
-    search: search || undefined,
     ...getFilters(filter),
   });
 
@@ -219,27 +226,17 @@ export function ConnectedTasksPage() {
       />
 
       <div className="overflow-hidden rounded-[20px] border bg-card">
-          <nav className="flex gap-2 overflow-x-auto border-b px-4">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={filter === tab.id}
-                onClick={() => selectTab(tab.id)}
-                className={cn(
-                  "min-h-12 shrink-0 border-b-2 px-4 text-sm font-medium transition",
-                  filter === tab.id
-                    ? "border-[#176b5f] text-[#176b5f]"
-                    : "border-transparent text-muted-foreground hover:text-[#176b5f]",
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+          <TaskStatusTabs
+            tabs={tabs}
+            value={filter}
+            onChange={selectTab}
+            filters={registryFilters}
+            getFilters={getFilters}
+            currentCount={query.data?.count}
+          />
 
-          <div className="flex flex-wrap items-center gap-4 border-b p-5">
-            <label className="flex min-h-12 min-w-52 flex-1 items-center gap-3 rounded-2xl border bg-[#f7f8f4] px-4 focus-within:border-[#176b5f] focus-within:ring-4 focus-within:ring-[#176b5f]/10">
+          <div className="flex items-center gap-2.5 border-b p-3 lg:flex-wrap lg:gap-4 lg:p-5">
+            <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 lg:min-w-52 lg:gap-3 rounded-2xl border bg-[#f7f8f4] px-4 focus-within:border-[#176b5f] focus-within:ring-4 focus-within:ring-[#176b5f]/10">
               <Search size={19} className="text-muted-foreground" />
 
               <input
@@ -247,17 +244,85 @@ export function ConnectedTasksPage() {
                 aria-label="Topshiriqlarni qidirish"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                placeholder="Raqam yoki topshiriq matni..."
+                placeholder="Topshiriq qidirish..."
                 className="min-w-0 flex-1 bg-transparent text-sm outline-none"
               />
             </label>
 
-            <span className="rounded-xl bg-[#f3ead6] px-4 py-2 text-sm font-semibold text-[#89682a]">
+                        <MobileFilterSheet
+              compact
+              values={{
+                direction,
+                mahalla,
+                from: dateFrom,
+                to: dateTo,
+              }}
+              fields={[
+                ...(user && !["DEPUTY", "EXECUTOR"].includes(user.role)
+                  ? [
+                      {
+                        key: "direction",
+                        label: "Yo‘nalish",
+                        placeholder: "Barcha yo‘nalishlar",
+                        disabled: directionQuery.isPending,
+                        options: (directionQuery.data ?? []).map(
+                          (item) => ({
+                            value: item.id,
+                            label: item.name,
+                          }),
+                        ),
+                      },
+                    ]
+                  : []),
+                {
+                  key: "mahalla",
+                  label: "Mahalla",
+                  placeholder: "Barcha mahallalar",
+                  disabled: mahallaQuery.isPending,
+                  options: (mahallaQuery.data ?? []).map(
+                    (item) => ({
+                      value: item.id,
+                      label: item.name,
+                    }),
+                  ),
+                },
+              ]}
+              error={
+                directionQuery.isError || mahallaQuery.isError
+                  ? "Filtr ma’lumotlarini yuklab bo‘lmadi."
+                  : undefined
+              }
+              onApply={(values) => {
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+
+                  const fields = {
+                    direction: values.direction,
+                    mahalla: values.mahalla,
+                    created_from: values.from,
+                    created_to: values.to,
+                  };
+
+                  Object.entries(fields).forEach(([key, value]) => {
+                    if (value) {
+                      next.set(key, value);
+                    } else {
+                      next.delete(key);
+                    }
+                  });
+
+                  next.delete("page");
+
+                  return next;
+                });
+              }}
+            />
+            <span className="hidden rounded-xl bg-[#f3ead6] px-4 py-2 text-sm font-semibold text-[#89682a] lg:inline-flex">
               {query.data?.count ?? "—"} ta topshiriq
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 border-b bg-card px-5 py-4">
+          <div className="hidden flex-wrap items-center gap-3 border-b bg-card px-5 py-4 lg:flex">
 
             {user && !["DEPUTY", "EXECUTOR"].includes(user.role) && (
               <div className="min-w-52 flex-1">
@@ -344,14 +409,118 @@ export function ConnectedTasksPage() {
                 <span />
               </div>
 
-              <div className="divide-y">
+              <div className="registry-task-list lg:divide-y">
                 {query.data.results.map((task) => (
                   <Link
                     key={task.id}
                     to={`/tasks/${task.id}`}
                     state={{ from: `/tasks?${params.toString()}` }}
-                    className="group grid items-center gap-4 p-5 transition hover:bg-[#eef4ef] lg:grid-cols-[1.7fr_1fr_1fr_160px_44px] lg:gap-5 lg:px-6"
+                    className="registry-task-item group lg:grid lg:items-center lg:p-5 lg:transition lg:hover:bg-[#eef4ef] lg:grid-cols-[1.7fr_1fr_1fr_160px_44px] lg:gap-5 lg:px-6"
                   >
+                    <article
+                      className="mobile-task-card lg:hidden"
+                      data-status={task.status}
+                      data-overdue={task.is_overdue}
+                    >
+                      <div className="mobile-task-top">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="mobile-task-number">
+                            {task.number}
+                          </span>
+
+                          {task.is_mayor_task && (
+                            <span
+                              className="mobile-mayor-badge"
+                              title="Hokim topshirig‘i"
+                            >
+                              <Star size={12} fill="currentColor" />
+                              Hokim
+                            </span>
+                          )}
+                        </div>
+
+                        <span
+                          className={cn(
+                            "mobile-task-status",
+                            colors[task.status],
+                          )}
+                        >
+                          {TASK_STATUS_LABELS[task.status]}
+                        </span>
+                      </div>
+
+                      <h3 className="mobile-task-title">
+                        {task.title}
+                      </h3>
+
+                      <div className="mobile-task-meta">
+                        {task.direction_name && (
+                          <span>{task.direction_name}</span>
+                        )}
+
+                        {task.executor_name && (
+                          <span>{task.executor_name}</span>
+                        )}
+                      </div>
+
+                      {task.mahalla_name && (
+                        <p className="mobile-task-mahalla">
+                          {task.mahalla_name}
+                        </p>
+                      )}
+
+                      {task.has_document_problem && (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#b44e54]">
+                          <AlertCircle size={14} />
+                          Hujjatda muammo
+                        </p>
+                      )}
+
+                      <div className="mobile-task-bottom">
+                        <div className="mobile-task-deadline">
+                          <CalendarClock
+                            size={15}
+                            strokeWidth={1.8}
+                            className="shrink-0"
+                          />
+
+                          <span>
+                            {new Date(task.due_at).toLocaleString(
+                              "uz-Latn-UZ",
+                              {
+                                timeZone: "Asia/Tashkent",
+                                day: "2-digit",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )}
+                          </span>
+
+                          {task.is_overdue && (
+                            <span className="mobile-overdue-label">
+                              Kechikkan
+                            </span>
+                          )}
+
+                          {task.is_extended && (
+                            <span className="text-[10px] font-medium text-[#99712e]">
+                              Uzaytirilgan
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="mobile-task-arrow">
+                          <ArrowUpRight
+                            size={16}
+                            strokeWidth={1.9}
+                          />
+                        </span>
+                      </div>
+                    </article>
+
+                    <div className="hidden lg:contents">
+
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-[#176b5f]">
@@ -433,6 +602,7 @@ export function ConnectedTasksPage() {
                     <span className="flex size-11 items-center justify-center rounded-2xl border text-[#176b5f] transition group-hover:bg-[#176b5f] group-hover:text-[#faf9f4]">
                       <ArrowUpRight size={19} />
                     </span>
+                  </div>
                   </Link>
                 ))}
               </div>
