@@ -1,3 +1,6 @@
+import { useMobileDashboard } from "@/shared/hooks/use-mobile-dashboard";
+import { MobileMahallas } from "./mobile-mahallas";
+
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -100,6 +103,13 @@ function MahallasMonitoringPage() {
   const [view, setView] = useState<"cards" | "table">("cards");
   const [selectedId, setSelectedId] = useState("");
 
+  const mobile = useMobileDashboard();
+
+  const [mobileSort, setMobileSort] =
+    useState<MahallaSort>("name");
+
+  const activeSort = mobile ? mobileSort : sort;
+
   const monitoring = useMahallaMonitoring();
   const { mahallas, tasks } = monitoring;
 
@@ -112,8 +122,8 @@ function MahallasMonitoringPage() {
     [rows],
   );
   const filtered = useMemo(
-    () => filterMahallaMetrics(rows, { search, status: filter, sort }),
-    [rows, search, filter, sort],
+    () => filterMahallaMetrics(rows, { search, status: filter, sort: activeSort }),
+    [rows, search, filter, activeSort],
   );
   const selected = rows.find((item) => item.id === selectedId);
   const monthLabel = formatMahallaMonth(month);
@@ -138,6 +148,7 @@ function MahallasMonitoringPage() {
     setMonth(currentMonth());
     setFilter("");
     setSort("ranking");
+    setMobileSort("name");
   }
 
   const reportRows = filtered.map((item) => [
@@ -153,7 +164,83 @@ function MahallasMonitoringPage() {
   return (
     <OfficeTooltipProvider>
       <section className="space-y-5">
-        <PageHeader
+        {mobile ? (
+          <MobileMahallas
+            rows={filtered}
+            total={rows.length}
+            search={search}
+            month={month}
+            monthLabel={monthLabel}
+            filter={filter}
+            sort={activeSort}
+            defaultMonth={currentMonth()}
+            onSearch={setSearch}
+            onMonth={setMonth}
+            onFilter={setFilter}
+            onSort={setMobileSort}
+            onSelect={setSelectedId}
+            onReset={resetFilters}
+            statistics={
+              <DistributionPanel
+          title="Mahallalar holati"
+          selected={filter}
+          onSelect={setFilter}
+          items={[
+            {
+              key: "good",
+              label: "Yaxshi",
+              value: distribution.good,
+              color: "#438c70",
+              background: "#e3f1e8",
+            },
+            {
+              key: "warning",
+              label: "Nazoratda",
+              value: distribution.warning,
+              color: "#cfab64",
+              background: "#f6ecd6",
+            },
+            {
+              key: "danger",
+              label: "Muammoli",
+              value: distribution.danger,
+              color: "#c97270",
+              background: "#f9e7e6",
+            },
+            {
+              key: "empty",
+              label: "Faol topshiriqsiz",
+              value: distribution.empty,
+              color: "#a5b2ab",
+              background: "#e9eeea",
+            },
+          ]}
+        />
+            }
+            exports={
+              <ExportButtons
+              filename="Mahallalar-reytingi"
+              formats={["pdf", "xlsx", "docx"]}
+              report={{
+                title: "Mahallalar reytingi",
+                description: `Hisobot oyi: ${monthLabel}`,
+                columns: [
+                  "O'rin",
+                  "Mahalla",
+                  "Jami",
+                  "Bajarildi",
+                  "Kechikkan",
+                  "Bajarilish",
+                  "Holat",
+                ],
+                rows: reportRows,
+              }}
+            />
+            }
+          />
+        ) : (
+          <>
+            <PageHeader
           title="Mahallalar monitoringi"
           description="Oylik ijro ko'rsatkichlari va mahallalar reytingi."
           actions={
@@ -480,6 +567,10 @@ function MahallasMonitoringPage() {
           </div>
         )}
 
+        
+          </>
+        )}
+
         {selected && (
           <OfficeDialog
             title={selected.name}
@@ -488,7 +579,7 @@ function MahallasMonitoringPage() {
             onClose={() => setSelectedId("")}
           >
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="dashboard-compact-grid grid grid-cols-3 gap-2 lg:gap-3">
                 <MetricCard
                   label="Jami (bekor qilinganlardan tashqari)"
                   value={selected.total}
