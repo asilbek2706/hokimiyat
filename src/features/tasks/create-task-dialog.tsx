@@ -160,7 +160,7 @@ export function CreateTaskDialog({
 
   const directions = (directionsQuery.data?.results ?? []);
 
-  const groups = (groupsQuery.data?.results ?? []).map((item) => ({
+  const groups = (groupsQuery.data?.results ?? []).filter((item) => item.status === "ACTIVE" && Boolean(item.telegram_id?.trim())).map((item) => ({
         id: item.id,
         name: item.name,
         directionId: item.direction ?? "",
@@ -222,12 +222,22 @@ export function CreateTaskDialog({
               throw new Error("Mas'ul ijrochini tanlang.");
             }
 
+            const selectedGroup = groups.find(
+              (group) =>
+                group.id === groupId &&
+                group.directionId === directionId
+            );
+
+            if (!selectedGroup) {
+              throw new Error("Telegram guruhini tanlang.");
+            }
+
             const task = await createRemoteTask.mutateAsync({
               title: title.trim(),
               description: description.trim(),
               direction: directionId,
               executor: executorId,
-              group: groupId || null,
+              group: selectedGroup.id,
               mahalla: selectedExecutor.mahallaId || null,
               due_at: new Date(`${dueAt}:00+05:00`).toISOString(),
               requirement,
@@ -383,6 +393,7 @@ export function CreateTaskDialog({
 
                     <OfficeSelect
                       id="new-task-group"
+                      required
                       aria-invalid={Boolean(errors.groupId)}
                       aria-describedby={errors.groupId ? "error-groupId" : undefined}
                       disabled={!directionId}
