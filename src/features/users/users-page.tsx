@@ -191,7 +191,7 @@ export function UsersPage() {
     "inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] bg-primary px-5 text-sm font-medium text-white transition-all hover:bg-primary/90 active:scale-[0.98]";
 
   return (
-    <section className="space-y-5">
+    <section className="users-page space-y-3 lg:space-y-5">
       {successMessage && (
         <div
           role="status"
@@ -250,7 +250,7 @@ export function UsersPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-5 rounded-[22px] bg-[#173e3b] p-5 text-[#f8f7ef] md:px-7">
+      <div className="hidden lg:flex flex-wrap items-center gap-5 rounded-[22px] bg-[#173e3b] p-5 text-[#f8f7ef] md:px-7">
         <div className="flex size-14 items-center justify-center rounded-[18px] border border-white/15 bg-white/10 text-[#dfbf80]">
           <Users size={27} strokeWidth={1.7} />
         </div>
@@ -293,8 +293,20 @@ export function UsersPage() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-[20px] border bg-card">
-        <div className="flex gap-1 overflow-x-auto border-b px-4 pt-2">
+            <div className="grid grid-cols-3 gap-2 lg:hidden">
+        {[
+          { label: "Jami", value: employees.length },
+          { label: "Faol", value: employees.filter((item) => item.active).length },
+          { label: "Telegram", value: employees.filter((item) => item.telegramId).length },
+        ].map((item) => (
+          <div key={item.label} className="min-w-0 rounded-xl border bg-card p-3">
+            <p className="truncate text-xs text-muted-foreground">{item.label}</p>
+            <p className="mt-1 text-2xl font-semibold text-primary">{item.value}</p>
+          </div>
+        ))}
+      </div>
+<div className="overflow-hidden rounded-[20px] border bg-card">
+        <div className="hidden lg:flex gap-1 overflow-x-auto border-b px-4 pt-2">
           {tabs.map((item) => (
             <button
               key={item.key}
@@ -317,7 +329,24 @@ export function UsersPage() {
           ))}
         </div>
 
-        {tab === "telegram" && admin ? (
+                <div className="border-b p-3 lg:hidden">
+          <OfficeSelect
+            aria-label="Xodimlar bo'limi"
+            value={tab}
+            onChange={(event) => {
+              setTab(event.target.value);
+              setPage(1);
+            }}
+            className="w-full min-h-11 rounded-xl border bg-card px-3 text-sm"
+          >
+            {tabs.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label} ({item.count})
+              </option>
+            ))}
+          </OfficeSelect>
+        </div>
+{tab === "telegram" && admin ? (
           <TelegramRequests />
         ) : tab === "delegations" ? (
           <div className="p-5">
@@ -325,7 +354,7 @@ export function UsersPage() {
           </div>
         ) : (
           <>
-<div className="flex flex-wrap items-center gap-3 p-4">
+<div className="flex flex-wrap items-center gap-2 p-3 lg:gap-3 lg:p-4">
               <SearchInput
                 value={search}
                 placeholder="F.I.Sh., lavozim yoki telefon..."
@@ -375,7 +404,108 @@ export function UsersPage() {
                 title="Xodim topilmadi"
               />
             ) : (
-              <div className="overflow-x-auto">
+                            <>
+                <div className="space-y-2 border-t p-3 lg:hidden">
+                  {rows.map((employee) => (
+                    <article
+                      key={employee.id}
+                      className="rounded-xl border bg-card p-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setProfile(employee)}
+                        className="flex w-full items-center gap-3 text-left"
+                      >
+                        <UserAvatar
+                          name={employee.fullName}
+                          active={employee.active}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold">
+                            {employee.fullName}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {ROLE_LABELS[employee.role]}
+                          </p>
+                          {employee.position && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {employee.position}
+                            </p>
+                          )}
+                          {admin && employee.phone && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {employee.phone}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <OfficeBadge
+                          dot
+                          variant={employee.active ? "success" : "neutral"}
+                        >
+                          {employee.active ? "Faol" : "Nofaol"}
+                        </OfficeBadge>
+
+                        <OfficeBadge
+                          variant={employee.telegramId ? "info" : "warning"}
+                        >
+                          <Send size={12} />
+                          {employee.telegramId ? "Ulangan" : "Ulanmagan"}
+                        </OfficeBadge>
+                      </div>
+
+                      {employee.mahallaId && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {mahallas.find(
+                            (item) => item.id === employee.mahallaId
+                          )?.name ?? "—"}
+                        </p>
+                      )}
+
+                      {admin && (
+                        <div className="mt-3 flex gap-2 border-t pt-3">
+                          <button
+                            type="button"
+                            aria-label="Tahrirlash"
+                            onClick={() => {
+                              setSelected(employee);
+                              setDialog(true);
+                            }}
+                            className="flex min-h-11 flex-1 items-center justify-center rounded-lg border text-primary"
+                          >
+                            <Pencil size={17} />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label="Parol o'rnatish"
+                            onClick={() => setPasswordTarget(employee)}
+                            className="flex min-h-11 flex-1 items-center justify-center rounded-lg border text-primary"
+                          >
+                            <KeyRound size={17} />
+                          </button>
+
+                          {employee.id !== user.id && (
+                            <button
+                              type="button"
+                              aria-label={employee.active ? "Faolsizlantirish" : "Faollashtirish"}
+                              onClick={() => setStatusTarget(employee)}
+                              className="flex min-h-11 flex-1 items-center justify-center rounded-lg border text-primary"
+                            >
+                              {employee.active
+                                ? <UserRoundX size={17} />
+                                : <Power size={17} />}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-x-auto lg:block">
                 <table className="w-full min-w-[970px] text-left text-sm">
                   <thead className="border-y bg-muted/70 text-xs text-muted-foreground">
                     <tr>
@@ -541,6 +671,7 @@ export function UsersPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
 
             <Pagination
